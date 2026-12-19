@@ -1,0 +1,95 @@
+<resources>
+    <string name="app_name">Aile Sağlık</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_title">Aile Sağlık\'a Hoş Geldiniz</string>
+    <string name="onboarding_subtitle">Tansiyon ve kan şekerinizi fotoğrafla kolayca kaydedin, ailenizle sunucusuz ve güvenli şekilde paylaşın.</string>
+    <string name="onboarding_name_label">Adınız (ör. Annem, Musa)</string>
+    <string name="onboarding_mode_title">Nasıl kullanacaksınız?</string>
+    <string name="onboarding_mode_elder_title">Kolay Mod (Ölçüm Yapan)</string>
+    <string name="onboarding_mode_elder_desc">Büyük butonlar, sade ekran, tek tuşla fotoğraf çekip kaydetme.</string>
+    <string name="onboarding_mode_family_title">Aile Takip Modu</string>
+    <string name="onboarding_mode_family_desc">Tüm aile bireylerinin ölçümlerini takip etme, anlık bildirimler ve kendi ölçümünü paylaşma.</string>
+    <string name="onboarding_start">Başla</string>
+
+    <!-- Home -->
+    <string name="home_measure_bp">TANSİYON ÖLÇ</string>
+    <string name="home_measure_bp_sub">Cihaz ekranının fotoğrafını çek</string>
+    <string name="home_measure_glucose">KAN ŞEKERİ ÖLÇ</string>
+    <string name="home_measure_glucose_sub">Şeker cihazının fotoğrafını çek</string>
+    <string name="home_family_circle">Aile Çemberi &amp; QR</string>
+    <string name="home_history">Geçmiş Ölçümler</string>
+    <string name="home_latest_measurement">Son Ölçüm</string>
+    <string name="home_no_measurements">Henüz kayıtlı ölçüm yok</string>
+    <string name="home_switch_to_family">Aile Görünümüne Geç</string>
+    <string name="home_switch_to_elder">Kolay Moda Geç</string>
+    <string name="home_filter_all">Tümü</string>
+    <string name="home_add_measurement">Ölçüm Ekle</string>
+
+    <!-- Labels & Units -->
+    <string name="label_blood_pressure">Tansiyon</string>
+    <string name="label_blood_glucose">Kan Şekeri</string>
+    <string name="label_systolic">Büyük (SYS)</string>
+    <string name="label_diastolic">Küçük (DIA)</string>
+    <string name="label_pulse">Nabız (PUL)</string>
+    <string name="label_glucose">Kan Şekeri</string>
+    <string name="label_note">Not (isteğe bağlı)</string>
+    <string name="unit_mmhg">mmHg</string>
+    <string name="unit_bpm">atım/dk</string>
+    <string name="unit_mgdl">mg/dL</string>
+    <string name="glucose_fasting">Açlık</string>
+    <string name="glucose_post_meal">Tokluk</string>
+    <string name="glucose_random">Rastgele</string>
+
+    <!-- Severity -->
+    <string name="severity_normal">Normal</string>
+    <string name="severity_elevated">Sınırda</string>
+    <string name="severity_high">Yüksek</string>
+    <string name="severity_low">Düşük</string>
+
+    <!-- Capture & Confirm -->
+    <string name="capture_guide_bp">Tansiyon cihazının ekranını kutunun içine getirin</string>
+    <string name="capture_guide_glucose">Şeker cihazının ekranını kutunun içine getirin</string>
+    <string name="capture_take_photo">FOTOĞRAF ÇEK</string>
+    <string name="capture_pick_gallery">Galeriden Seç</string>
+    <string name="capture_manual_entry">Elle Gir</string>
+    <string name="capture_analyzing">Ekran okunuyor…</string>
+    <string name="capture_camera_permission_title">Kamera İzni Gerekli</string>
+    <string name="capture_camera_permission_desc">Cihaz ekranını okuyabilmek için kamera izni vermeniz gerekiyor.</string>
+    <string name="capture_grant_permission">İzin Ver</string>
+    <string name="confirm_title">Ölçümü Onayla</string>
+    <string name="confirm_ocr_high">Değerler otomatik okundu. Lütfen kontrol edin.</string>
+    <string name="confirm_ocr_medium">Bazı değerler okundu. Eksik veya hatalı yerleri düzeltebilirsiniz.</string>
+    <string name="confirm_ocr_low">Ekran net okunamadı. Değerleri aşağıdan girebilirsiniz.</string>
+    <string name="confirm_save_share">KAYDET VE PAYLAŞ</string>
+    <string name="confirm_retake">Tekrar Çek</string>
+
+    <!-- Family Circle & Sync -->
+    <string name="circle_title">Aile Çemberi</string>
+    <string name="circle_create_title">Yeni Aile Çemberi Kur</string>
+    <string name="circle_create_desc">Bir çember oluşturun ve ekrandaki QR kodu diğer aile üyelerinin telefonundan okutun.</string>
+    <string name="circle_name_label">Çember Adı (ör. Ailem)</string>
+    <string name="circle_create_button">Çember Oluştur</string>
+    <string name="circle_join_qr">QR Kod ile Çembere Katıl</string>
+    <string name="circle_scan_hint">Diğer telefondaki Aile Çemberi QR kodunu çerçeveye getirin</string>
+    <string name="circle_qr_subtitle">Aile üyeleri kendi telefonlarında \"QR Kod ile Çembere Katıl\" deyip bu kodu okutabilir.</string>
+    <string name="circle_live_sync_title">Anlık Bildirim Servisi</string>
+    <string name="circle_live_sync_desc">Açık ağ bağlantısını arka planda canlı tutarak yeni ölçümleri anında bildirir.</string>
+    <string name="circle_sync_now">Şimdi Eşitle</string>
+    <string name="circle_leave">Çemberden Ayrıl</string>
+    <string name="circle_connected_relays">%1$d / %2$d açık ağ bağlı</string>
+    <string name="circle_not_joined">Henüz bir aile çemberine bağlı değil</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_service">Canlı Senkronizasyon</string>
+    <string name="notif_channel_updates">Aile Ölçüm Bildirimleri</string>
+    <string name="notif_channel_critical">Acil Sağlık Uyarıları</string>
+    <string name="notif_service_title">Aile Sağlık dinlemede</string>
+    <string name="notif_service_text">Yeni aile ölçümleri için açık ağ bağlantısı aktif</string>
+    <string name="notif_new_bp_title">%1$s tansiyon ölçtü</string>
+    <string name="notif_new_bp_body">%1$d / %2$d mmHg (Nabız: %3$d)</string>
+    <string name="notif_new_bp_body_no_pulse">%1$d / %2$d mmHg</string>
+    <string name="notif_new_glucose_title">%1$s kan şekeri ölçtü</string>
+    <string name="notif_new_glucose_body">%1$d mg/dL (%2$s)</string>
+    <string name="notif_critical_prefix">DİKKAT — </string>
+</resources>

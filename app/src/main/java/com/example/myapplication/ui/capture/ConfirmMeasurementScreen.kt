@@ -1,0 +1,359 @@
+package com.example.myapplication.ui.capture
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.myapplication.R
+import com.example.myapplication.data.model.GlucoseContext
+import com.example.myapplication.data.model.HealthEvaluator
+import com.example.myapplication.data.model.HealthSeverity
+import com.example.myapplication.data.model.MeasurementType
+import com.example.myapplication.ocr.OcrConfidence
+import com.example.myapplication.ui.HealthViewModel
+import com.example.myapplication.ui.theme.SeverityElevatedBg
+import com.example.myapplication.ui.theme.SeverityElevatedFg
+import com.example.myapplication.ui.theme.SeverityHighBg
+import com.example.myapplication.ui.theme.SeverityHighFg
+import com.example.myapplication.ui.theme.SeverityLowBg
+import com.example.myapplication.ui.theme.SeverityLowFg
+import com.example.myapplication.ui.theme.SeverityNormalBg
+import com.example.myapplication.ui.theme.SeverityNormalFg
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ConfirmMeasurementScreen(
+    fallbackType: MeasurementType,
+    viewModel: HealthViewModel,
+    onRetake: () -> Unit,
+    onSaved: () -> Unit
+) {
+    val parsed by viewModel.pendingOcrResult.collectAsStateWithLifecycle()
+    val type = parsed?.type ?: fallbackType
+
+    var sysText by rememberSaveable(parsed) { mutableStateOf(parsed?.systolic?.toString().orEmpty()) }
+    var diaText by rememberSaveable(parsed) { mutableStateOf(parsed?.diastolic?.toString().orEmpty()) }
+    var pulseText by rememberSaveable(parsed) { mutableStateOf(parsed?.pulse?.toString().orEmpty()) }
+    var glucoseText by rememberSaveable(parsed) { mutableStateOf(parsed?.glucoseMgDl?.toString().orEmpty()) }
+    var glucoseContext by rememberSaveable { mutableStateOf(GlucoseContext.FASTING) }
+    var noteText by rememberSaveable { mutableStateOf("") }
+
+    val sysInt = sysText.toIntOrNull()
+    val diaInt = diaText.toIntOrNull()
+    val pulseInt = pulseText.toIntOrNull()
+    val glucoseInt = glucoseText.toIntOrNull()
+
+    val canSave = when (type) {
+        MeasurementType.BLOOD_PRESSURE -> sysInt != null && diaInt != null && sysInt in 50..280 && diaInt in 30..180
+        MeasurementType.BLOOD_GLUCOSE -> glucoseInt != null && glucoseInt in 20..650
+    }
+
+    val severity = when (type) {
+        MeasurementType.BLOOD_PRESSURE -> HealthEvaluator.evaluateBloodPressure(sysInt, diaInt)
+        MeasurementType.BLOOD_GLUCOSE -> HealthEvaluator.evaluateGlucose(glucoseInt, glucoseContext)
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.confirm_title), fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    IconButton(onClick = onRetake) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Geri")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // OCR confidence info banner
+            val confidence = parsed?.confidence ?: OcrConfidence.LOW
+            val (bannerBg, bannerFg, bannerText) = when (confidence) {
+                OcrConfidence.HIGH -> Triple(SeverityNormalBg, SeverityNormalFg, stringResource(R.string.confirm_ocr_high))
+                OcrConfidence.MEDIUM -> Triple(SeverityElevatedBg, SeverityElevatedFg, stringResource(R.string.confirm_ocr_medium))
+                OcrConfidence.LOW -> Triple(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant, stringResource(R.string.confirm_ocr_low))
+            }
+
+            Surface(
+                color = bannerBg,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(
+                        text = bannerText,
+                        color = bannerFg,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (parsed?.convertedFromMmol == true) {
+                        Text(
+                            text = "mmol/L değeri otomatik olarak mg/dL birimine çevrildi.",
+                            color = bannerFg,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+
+            if (type == MeasurementType.BLOOD_PRESSURE) {
+                BigNumberStepperField(
+                    label = stringResource(R.string.label_systolic),
+                    unit = stringResource(R.string.unit_mmhg),
+                    value = sysText,
+                    onValueChange = { sysText = it },
+                    defaultStepBase = 120
+                )
+                BigNumberStepperField(
+                    label = stringResource(R.string.label_diastolic),
+                    unit = stringResource(R.string.unit_mmhg),
+                    value = diaText,
+                    onValueChange = { diaText = it },
+                    defaultStepBase = 80
+                )
+                BigNumberStepperField(
+                    label = stringResource(R.string.label_pulse),
+                    unit = stringResource(R.string.unit_bpm),
+                    value = pulseText,
+                    onValueChange = { pulseText = it },
+                    defaultStepBase = 72
+                )
+            } else {
+                BigNumberStepperField(
+                    label = stringResource(R.string.label_glucose),
+                    unit = stringResource(R.string.unit_mgdl),
+                    value = glucoseText,
+                    onValueChange = { glucoseText = it },
+                    defaultStepBase = 110
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    GlucoseContext.entries.forEach { ctx ->
+                        val label = when (ctx) {
+                            GlucoseContext.FASTING -> stringResource(R.string.glucose_fasting)
+                            GlucoseContext.POST_MEAL -> stringResource(R.string.glucose_post_meal)
+                            GlucoseContext.RANDOM -> stringResource(R.string.glucose_random)
+                        }
+                        FilterChip(
+                            selected = glucoseContext == ctx,
+                            onClick = { glucoseContext = ctx },
+                            label = { Text(label, fontWeight = FontWeight.SemiBold) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            if (canSave) {
+                SeverityPreviewBanner(severity)
+            }
+
+            OutlinedTextField(
+                value = noteText,
+                onValueChange = { noteText = it },
+                label = { Text(stringResource(R.string.label_note)) },
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+
+            Spacer(Modifier.height(4.dp))
+
+            Button(
+                onClick = {
+                    viewModel.saveMeasurement(
+                        type = type,
+                        systolic = if (type == MeasurementType.BLOOD_PRESSURE) sysInt else null,
+                        diastolic = if (type == MeasurementType.BLOOD_PRESSURE) diaInt else null,
+                        pulse = if (type == MeasurementType.BLOOD_PRESSURE) pulseInt else null,
+                        glucoseMgDl = if (type == MeasurementType.BLOOD_GLUCOSE) glucoseInt else null,
+                        glucoseContext = if (type == MeasurementType.BLOOD_GLUCOSE) glucoseContext else null,
+                        note = noteText,
+                        onSaved = onSaved
+                    )
+                },
+                enabled = canSave,
+                colors = ButtonDefaults.buttonColors(containerColor = SeverityNormalFg),
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(66.dp)
+            ) {
+                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(28.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = stringResource(R.string.confirm_save_share),
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+
+            OutlinedButton(
+                onClick = onRetake,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+            ) {
+                Icon(Icons.Default.CameraAlt, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.confirm_retake), fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BigNumberStepperField(
+    label: String,
+    unit: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    defaultStepBase: Int
+) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(unit, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                FilledTonalIconButton(
+                    onClick = {
+                        val current = value.toIntOrNull() ?: defaultStepBase
+                        onValueChange((current - 1).coerceAtLeast(1).toString())
+                    },
+                    modifier = Modifier.size(54.dp)
+                ) {
+                    Icon(Icons.Default.Remove, contentDescription = "Azalt", modifier = Modifier.size(28.dp))
+                }
+
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { input ->
+                        onValueChange(input.filter { it.isDigit() }.take(3))
+                    },
+                    textStyle = TextStyle(
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.Center
+                    ),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f)
+                )
+
+                FilledTonalIconButton(
+                    onClick = {
+                        val current = value.toIntOrNull() ?: defaultStepBase
+                        onValueChange((current + 1).coerceAtMost(650).toString())
+                    },
+                    modifier = Modifier.size(54.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = "Artır", modifier = Modifier.size(28.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeverityPreviewBanner(severity: HealthSeverity) {
+    val (bg, fg, label) = when (severity) {
+        HealthSeverity.NORMAL -> Triple(SeverityNormalBg, SeverityNormalFg, stringResource(R.string.severity_normal))
+        HealthSeverity.ELEVATED -> Triple(SeverityElevatedBg, SeverityElevatedFg, stringResource(R.string.severity_elevated))
+        HealthSeverity.HIGH -> Triple(SeverityHighBg, SeverityHighFg, stringResource(R.string.severity_high))
+        HealthSeverity.LOW -> Triple(SeverityLowBg, SeverityLowFg, stringResource(R.string.severity_low))
+    }
+
+    Surface(
+        color = bg,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(
+            text = "Değerlendirme: $label",
+            color = fg,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(12.dp)
+        )
+    }
+}
