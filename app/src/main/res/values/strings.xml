@@ -21,8 +21,8 @@
     <string name="home_history">Geçmiş Ölçümler</string>
     <string name="home_latest_measurement">Son Ölçüm</string>
     <string name="home_no_measurements">Henüz kayıtlı ölçüm yok</string>
-    <string name="home_switch_to_family">Aile Görünümüne Geç</string>
-    <string name="home_switch_to_elder">Kolay Moda Geç</string>
+    <string name="home_switch_to_family">Aile Modu</string>
+    <string name="home_switch_to_elder">Kolay Mod</string>
     <string name="home_filter_all">Tümü</string>
 
     <!-- Labels & Units -->
@@ -111,4 +111,31 @@
     <string name="notif_new_glucose_title">%1$s kan şekeri ölçtü</string>
     <string name="notif_new_glucose_body">%1$d mg/dL (%2$s)</string>
     <string name="notif_critical_prefix">DİKKAT — </string>
+
+    <!-- About, Legal & Privacy -->
+    <string name="onboarding_disclaimer_short">Tıbbi cihaz değildir; yalnızca harici ölçüm cihazı ekranını kaydeder.</string>
+    <string name="onboarding_about_link">Hakkında, Gizlilik &amp; MIT Lisansı</string>
+    <string name="about_title">Hakkında ve Yasal</string>
+    <string name="about_back">Geri</string>
+    <string name="about_tagline">Sunucusuz, uçtan uca şifreli, açık kaynaklı aile sağlık günlüğü.</string>
+    <string name="about_version_format">Sürüm %1$s</string>
+    <string name="about_disclaimer_title">Tıbbi Uyarı</string>
+    <string name="about_disclaimer_body">Aile Sağlık tıbbi bir cihaz değildir ve doğrudan telefon sensörleriyle tansiyon veya kan şekeri ölçümü yapmaz. Uygulama yalnızca sertifikalı harici ölçüm cihazlarının ekranındaki değerleri kaydetmeye ve ailenizle paylaşmaya yardımcı olur. Optik okuma (OCR) hata yapabilir; kaydetmeden önce değerleri cihaz ekranıyla doğrulayınız. Tanı, tedavi veya acil durumlar için mutlaka bir sağlık profesyoneline danışınız.</string>
+    <string name="about_privacy_title">Gizlilik Politikası</string>
+    <string name="about_privacy_body">Hesap, reklam, analitik veya geliştirici sunucusu yoktur. Fotoğraflar yalnızca RAM belleğinde işlenir ve kaydedilmez. İsteğe bağlı aile eşleştirme verileri cihazınızda AES-256-GCM ile şifrelenerek yalnızca wss:// bağlantıları üzerinden iletilir.</string>
+    <string name="about_open_privacy">Gizlilik Politikasını Aç</string>
+    <string name="about_license_title">Açık Kaynak &amp; MIT Lisansı</string>
+    <string name="about_license_signature">MIT License — Copyright © 2026 Musa Su</string>
+    <string name="about_license_summary">Bu yazılım özgür ve açık kaynaklıdır; MIT Lisansı koşulları altında incelenebilir, paylaşılabilir ve geliştirilebilir.</string>
+    <string name="about_license_show_full">Tam Lisans Metnini Göster</string>
+    <string name="about_license_hide_full">Lisans Metnini Gizle</string>
+    <string name="about_open_github">GitHub Kaynak Kodu</string>
+    <string name="about_link_open_error">Bağlantı açılamadı</string>
+    <string name="about_data_title">Veri Yönetimi</string>
+    <string name="about_data_body">Cihazdaki tüm ölçüm kayıtlarını, aile çemberi anahtarlarını, tercihleri ve arka plan eşitleme görevlerini kalıcı olarak silebilirsiniz.</string>
+    <string name="about_delete_all_button">Tüm Verileri Sil</string>
+    <string name="about_delete_dialog_title">Tüm Veriler Silinsin mi?</string>
+    <string name="about_delete_dialog_body">Bu işlem geri alınamaz. Cihazınızdaki tüm ölçümler, aile çemberi eşleştirmesi ve ayarlar silinerek başlangıç ekranına dönülecektir.</string>
+    <string name="about_delete_confirm">Kalıcı Olarak Sil</string>
+    <string name="about_cancel">Vazgeç</string>
 </resources>

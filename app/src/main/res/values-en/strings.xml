@@ -21,8 +21,8 @@
     <string name="home_history">Past Readings</string>
     <string name="home_latest_measurement">Latest Reading</string>
     <string name="home_no_measurements">No readings recorded yet</string>
-    <string name="home_switch_to_family">Switch to Family View</string>
-    <string name="home_switch_to_elder">Switch to Easy Mode</string>
+    <string name="home_switch_to_family">Family</string>
+    <string name="home_switch_to_elder">Easy</string>
     <string name="home_filter_all">All</string>
 
     <!-- Labels & Units -->
@@ -111,4 +111,31 @@
     <string name="notif_new_glucose_title">%1$s measured blood glucose</string>
     <string name="notif_new_glucose_body">%1$d mg/dL (%2$s)</string>
     <string name="notif_critical_prefix">ALERT — </string>
+
+    <!-- About, Legal & Privacy -->
+    <string name="onboarding_disclaimer_short">Not a medical device; logs readings from external monitors only.</string>
+    <string name="onboarding_about_link">About, Privacy &amp; MIT License</string>
+    <string name="about_title">About &amp; Legal</string>
+    <string name="about_back">Back</string>
+    <string name="about_tagline">Serverless, end-to-end encrypted, open-source family health log.</string>
+    <string name="about_version_format">Version %1$s</string>
+    <string name="about_disclaimer_title">Medical Disclaimer</string>
+    <string name="about_disclaimer_body">Family Health is not a medical device and does not measure blood pressure or blood glucose using phone sensors. It only helps record and share values displayed on external certified monitors. OCR can misread digits; always verify readings against your monitor screen. Consult a healthcare professional for diagnosis, treatment, or emergencies.</string>
+    <string name="about_privacy_title">Privacy Policy</string>
+    <string name="about_privacy_body">No accounts, ads, analytics, or developer servers. Photos are processed only in RAM and never saved. Optional family sync payloads are encrypted on-device with AES-256-GCM and sent exclusively over wss://.</string>
+    <string name="about_open_privacy">Open Privacy Policy</string>
+    <string name="about_license_title">Open Source &amp; MIT License</string>
+    <string name="about_license_signature">MIT License — Copyright © 2026 Musa Su</string>
+    <string name="about_license_summary">This software is free and open-source; it can be audited, shared, and improved under the MIT License.</string>
+    <string name="about_license_show_full">Show Full License Text</string>
+    <string name="about_license_hide_full">Hide License Text</string>
+    <string name="about_open_github">GitHub Source Code</string>
+    <string name="about_link_open_error">Could not open link</string>
+    <string name="about_data_title">Data Management</string>
+    <string name="about_data_body">Permanently wipe all local readings, family circle keys, preferences, and background sync jobs from this device.</string>
+    <string name="about_delete_all_button">Delete All Data</string>
+    <string name="about_delete_dialog_title">Delete All Data?</string>
+    <string name="about_delete_dialog_body">This cannot be undone. All local measurements, family circle pairing, and settings will be removed and the app will return to setup.</string>
+    <string name="about_delete_confirm">Delete Permanently</string>
+    <string name="about_cancel">Cancel</string>
 </resources>

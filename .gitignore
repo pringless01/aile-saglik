@@ -23,3 +23,6 @@ local.properties
 *.aab
 *.jks
 *.keystore
+/keystore/
+keystore.properties
+.scratch/

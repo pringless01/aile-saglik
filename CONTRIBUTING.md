@@ -13,8 +13,8 @@
 
 ### 2. Tansiyon / Şeker Cihazı OCR İyileştirmeleri
 Farklı marka cihazların (Omron, Beurer, Microlife, Braun, Accu-Chek, Contour Plus vb.) 7-segment LCD yerleşimleri farklı olabilir:
-- Ayrıştırma mantığı: `app/src/main/java/com/example/myapplication/ocr/MeasurementOcrParser.kt`
-- Birim testleri: `app/src/test/java/com/example/myapplication/MeasurementOcrParserTest.kt`
+- Ayrıştırma mantığı: `app/src/main/java/io/github/pringless01/ailesaglik/ocr/MeasurementOcrParser.kt`
+- Birim testleri: `app/src/test/java/io/github/pringless01/ailesaglik/MeasurementOcrParserTest.kt`
 - Yeni bir cihaz düzeni için örnek `OcrTextBlock` test senaryosu ekleyerek PR gönderebilirsiniz.
 
 ### 3. Kod Katkısı ve Test Çalıştırma
