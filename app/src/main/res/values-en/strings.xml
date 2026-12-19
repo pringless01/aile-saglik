@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Family Health</string>
 
     <!-- Onboarding -->
@@ -24,7 +24,6 @@
     <string name="home_switch_to_family">Switch to Family View</string>
     <string name="home_switch_to_elder">Switch to Easy Mode</string>
     <string name="home_filter_all">All</string>
-    <string name="home_add_measurement">Add Reading</string>
 
     <!-- Labels & Units -->
     <string name="label_blood_pressure">Blood Pressure</string>
@@ -57,6 +56,7 @@
     <string name="capture_camera_permission_title">Camera Permission Required</string>
     <string name="capture_camera_permission_desc">Camera access is needed to read your device screen automatically.</string>
     <string name="capture_grant_permission">Grant Permission</string>
+    <string name="capture_open_settings">Open Settings</string>
     <string name="confirm_title">Confirm Reading</string>
     <string name="confirm_ocr_high">Values read automatically. Please verify.</string>
     <string name="confirm_ocr_medium">Some values were detected. Please review or adjust.</string>
@@ -72,12 +72,13 @@
     <string name="circle_create_button">Create Circle</string>
     <string name="circle_join_qr">Join Circle via QR</string>
     <string name="circle_scan_hint">Point camera at the Family Circle QR code</string>
+    <string name="circle_invalid_qr_hint">Invalid QR code — scan a Family Health circle code</string>
     <string name="circle_qr_subtitle">Family members can tap \"Join Circle via QR\" on their phone and scan this code.</string>
     <string name="circle_live_sync_title">Instant Notification Service</string>
     <string name="circle_live_sync_desc">Keeps an open-network connection alive in the background for instant alerts.</string>
     <string name="circle_sync_now">Sync Now</string>
     <string name="circle_leave">Leave Circle</string>
-    <string name="circle_connected_relays">%1$d / %2$d open relays connected</string>
+    <string name="circle_connected_relays" tools:ignore="PluralsCandidate">%1$d / %2$d open relays connected</string>
     <string name="circle_not_joined">Not connected to a family circle yet</string>
 
     <!-- Notifications -->

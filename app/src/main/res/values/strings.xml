@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Aile Sağlık</string>
 
     <!-- Onboarding -->
@@ -24,7 +24,6 @@
     <string name="home_switch_to_family">Aile Görünümüne Geç</string>
     <string name="home_switch_to_elder">Kolay Moda Geç</string>
     <string name="home_filter_all">Tümü</string>
-    <string name="home_add_measurement">Ölçüm Ekle</string>
 
     <!-- Labels & Units -->
     <string name="label_blood_pressure">Tansiyon</string>
@@ -57,6 +56,7 @@
     <string name="capture_camera_permission_title">Kamera İzni Gerekli</string>
     <string name="capture_camera_permission_desc">Cihaz ekranını okuyabilmek için kamera izni vermeniz gerekiyor.</string>
     <string name="capture_grant_permission">İzin Ver</string>
+    <string name="capture_open_settings">Ayarları Aç</string>
     <string name="confirm_title">Ölçümü Onayla</string>
     <string name="confirm_ocr_high">Değerler otomatik okundu. Lütfen kontrol edin.</string>
     <string name="confirm_ocr_medium">Bazı değerler okundu. Eksik veya hatalı yerleri düzeltebilirsiniz.</string>
@@ -72,12 +72,13 @@
     <string name="circle_create_button">Çember Oluştur</string>
     <string name="circle_join_qr">QR Kod ile Çembere Katıl</string>
     <string name="circle_scan_hint">Diğer telefondaki Aile Çemberi QR kodunu çerçeveye getirin</string>
+    <string name="circle_invalid_qr_hint">Geçersiz QR kod — Aile Sağlık çember kodunu okutun</string>
     <string name="circle_qr_subtitle">Aile üyeleri kendi telefonlarında \"QR Kod ile Çembere Katıl\" deyip bu kodu okutabilir.</string>
     <string name="circle_live_sync_title">Anlık Bildirim Servisi</string>
     <string name="circle_live_sync_desc">Açık ağ bağlantısını arka planda canlı tutarak yeni ölçümleri anında bildirir.</string>
     <string name="circle_sync_now">Şimdi Eşitle</string>
     <string name="circle_leave">Çemberden Ayrıl</string>
-    <string name="circle_connected_relays">%1$d / %2$d açık ağ bağlı</string>
+    <string name="circle_connected_relays" tools:ignore="PluralsCandidate">%1$d / %2$d açık ağ bağlı</string>
     <string name="circle_not_joined">Henüz bir aile çemberine bağlı değil</string>
 
     <!-- Notifications -->

@@ -9,6 +9,7 @@ import com.example.myapplication.data.model.HealthEvaluator
 import com.example.myapplication.data.model.HealthSeverity
 import com.example.myapplication.data.model.MeasurementType
 import com.example.myapplication.data.model.SyncStatus
+import com.example.myapplication.sync.CircleCrypto
 
 @Entity(
     tableName = "measurements",
@@ -52,7 +53,9 @@ data class FamilyCircleEntity(
     fun relayList(): List<String> =
         relaysCsv.split(",")
             .map { it.trim() }
-            .filter { it.startsWith("wss://") || it.startsWith("ws://") }
+            .filter { CircleCrypto.isValidPublicWssRelay(it) }
+            .distinct()
+            .take(CircleCrypto.MAX_RELAYS)
             .ifEmpty { DEFAULT_NOSTR_RELAYS }
 
     companion object {

@@ -46,9 +46,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.myapplication.R
+import com.example.myapplication.sync.CircleCrypto
+import com.example.myapplication.ui.capture.findActivity
+import com.example.myapplication.ui.capture.openAppSettings
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -70,11 +76,29 @@ fun QrScannerScreen(
                 PackageManager.PERMISSION_GRANTED
         )
     }
+    var permissionDeniedOnce by remember { mutableStateOf(false) }
+    var invalidQrHint by remember { mutableStateOf(false) }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasCameraPermission = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.CAMERA
+                ) == PackageManager.PERMISSION_GRANTED
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasCameraPermission = granted
+        if (!granted) {
+            permissionDeniedOnce = true
+        }
     }
 
     val barcodeScanner = remember {
@@ -101,6 +125,11 @@ fun QrScannerScreen(
         }
     ) { padding ->
         if (!hasCameraPermission) {
+            val activity = context.findActivity()
+            val permanentlyDenied = permissionDeniedOnce &&
+                activity != null &&
+                !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA)
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -116,11 +145,25 @@ fun QrScannerScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 Button(
-                    onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    onClick = {
+                        if (permanentlyDenied) {
+                            context.openAppSettings()
+                        } else {
+                            permissionLauncher.launch(Manifest.permission.CAMERA)
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp),
                     shape = RoundedCornerShape(16.dp)
                 ) {
-                    Text(stringResource(R.string.capture_grant_permission), fontWeight = FontWeight.Bold)
+                    Text(
+                        text = stringResource(
+                            if (permanentlyDenied) R.string.capture_open_settings
+                            else R.string.capture_grant_permission
+                        ),
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
             return@Scaffold
@@ -156,10 +199,15 @@ fun QrScannerScreen(
                                     mainExecutor
                                 ) { result ->
                                     val barcodes = result?.getValue(barcodeScanner) ?: return@MlKitAnalyzer
-                                    val qr = barcodes.firstNotNullOfOrNull { it.rawValue }
-                                        ?.takeIf { it.startsWith("saglik://join?") }
-                                    if (qr != null && handled.compareAndSet(false, true)) {
-                                        onQrScanned(qr)
+                                    val firstRaw = barcodes.firstNotNullOfOrNull { it.rawValue }
+                                        ?: return@MlKitAnalyzer
+                                    if (CircleCrypto.parseInviteUri(firstRaw) != null) {
+                                        if (handled.compareAndSet(false, true)) {
+                                            invalidQrHint = false
+                                            onQrScanned(firstRaw)
+                                        }
+                                    } else {
+                                        invalidQrHint = true
                                     }
                                 }
                             )
@@ -181,15 +229,26 @@ fun QrScannerScreen(
             )
 
             Surface(
-                color = Color.Black.copy(alpha = 0.72f),
+                color = if (invalidQrHint) {
+                    MaterialTheme.colorScheme.errorContainer
+                } else {
+                    Color.Black.copy(alpha = 0.72f)
+                },
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(24.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.circle_scan_hint),
-                    color = Color.White,
+                    text = stringResource(
+                        if (invalidQrHint) R.string.circle_invalid_qr_hint
+                        else R.string.circle_scan_hint
+                    ),
+                    color = if (invalidQrHint) {
+                        MaterialTheme.colorScheme.onErrorContainer
+                    } else {
+                        Color.White
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)

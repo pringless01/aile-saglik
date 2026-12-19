@@ -102,7 +102,20 @@ class HealthNotificationHelper(private val context: Context) {
             .setContentIntent(openAppPendingIntent())
             .build()
 
-        NotificationManagerCompat.from(context).notify(measurement.id.hashCode(), notification)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+
+        try {
+            NotificationManagerCompat.from(context).notify(measurement.id.hashCode(), notification)
+        } catch (_: SecurityException) {
+            // Permission may be revoked concurrently on Android 13+
+        }
     }
 
     private fun canPostNotifications(): Boolean {

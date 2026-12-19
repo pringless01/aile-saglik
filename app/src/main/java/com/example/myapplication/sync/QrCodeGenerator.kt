@@ -2,13 +2,14 @@ package com.example.myapplication.sync
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import androidx.core.graphics.createBitmap
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 
 object QrCodeGenerator {
 
-    fun generateBitmap(content: String, sizePx: Int = 640): Bitmap {
+    fun generateBitmap(content: String, sizePx: Int = 512): Bitmap {
         val hints = mapOf(
             EncodeHintType.MARGIN to 2,
             EncodeHintType.CHARACTER_SET to "UTF-8"
@@ -23,7 +24,7 @@ object QrCodeGenerator {
                 pixels[offset + x] = if (bitMatrix[x, y]) Color.BLACK else Color.WHITE
             }
         }
-        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+        return createBitmap(width, height).apply {
             setPixels(pixels, 0, width, 0, 0, width, height)
         }
     }

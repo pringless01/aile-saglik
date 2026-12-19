@@ -29,8 +29,14 @@ jobs:
       - name: Run Unit Tests
         run: ./gradlew :app:testDebugUnitTest
 
+      - name: Run Android Lint
+        run: ./gradlew :app:lintDebug
+
       - name: Build Debug APK
         run: ./gradlew :app:assembleDebug
+
+      - name: Verify R8 Release Build
+        run: ./gradlew :app:assembleRelease
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -68,7 +69,6 @@ import com.example.myapplication.ui.theme.SeverityLowFg
 import com.example.myapplication.ui.theme.SeverityNormalBg
 import com.example.myapplication.ui.theme.SeverityNormalFg
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ConfirmMeasurementScreen(
     fallbackType: MeasurementType,
@@ -86,6 +86,59 @@ fun ConfirmMeasurementScreen(
     var glucoseContext by rememberSaveable { mutableStateOf(GlucoseContext.FASTING) }
     var noteText by rememberSaveable { mutableStateOf("") }
 
+    ConfirmMeasurementContent(
+        type = type,
+        confidence = parsed?.confidence ?: OcrConfidence.LOW,
+        convertedFromMmol = parsed?.convertedFromMmol == true,
+        sysText = sysText,
+        diaText = diaText,
+        pulseText = pulseText,
+        glucoseText = glucoseText,
+        glucoseContext = glucoseContext,
+        noteText = noteText,
+        onSysChange = { sysText = it },
+        onDiaChange = { diaText = it },
+        onPulseChange = { pulseText = it },
+        onGlucoseChange = { glucoseText = it },
+        onGlucoseContextChange = { glucoseContext = it },
+        onNoteChange = { noteText = it },
+        onRetake = onRetake,
+        onSave = { sysInt, diaInt, pulseInt, glucoseInt ->
+            viewModel.saveMeasurement(
+                type = type,
+                systolic = if (type == MeasurementType.BLOOD_PRESSURE) sysInt else null,
+                diastolic = if (type == MeasurementType.BLOOD_PRESSURE) diaInt else null,
+                pulse = if (type == MeasurementType.BLOOD_PRESSURE) pulseInt else null,
+                glucoseMgDl = if (type == MeasurementType.BLOOD_GLUCOSE) glucoseInt else null,
+                glucoseContext = if (type == MeasurementType.BLOOD_GLUCOSE) glucoseContext else null,
+                note = noteText,
+                onSaved = onSaved
+            )
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ConfirmMeasurementContent(
+    type: MeasurementType,
+    confidence: OcrConfidence,
+    convertedFromMmol: Boolean,
+    sysText: String,
+    diaText: String,
+    pulseText: String,
+    glucoseText: String,
+    glucoseContext: GlucoseContext,
+    noteText: String,
+    onSysChange: (String) -> Unit,
+    onDiaChange: (String) -> Unit,
+    onPulseChange: (String) -> Unit,
+    onGlucoseChange: (String) -> Unit,
+    onGlucoseContextChange: (GlucoseContext) -> Unit,
+    onNoteChange: (String) -> Unit,
+    onRetake: () -> Unit,
+    onSave: (sysInt: Int?, diaInt: Int?, pulseInt: Int?, glucoseInt: Int?) -> Unit
+) {
     val sysInt = sysText.toIntOrNull()
     val diaInt = diaText.toIntOrNull()
     val pulseInt = pulseText.toIntOrNull()
@@ -121,8 +174,6 @@ fun ConfirmMeasurementScreen(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // OCR confidence info banner
-            val confidence = parsed?.confidence ?: OcrConfidence.LOW
             val (bannerBg, bannerFg, bannerText) = when (confidence) {
                 OcrConfidence.HIGH -> Triple(SeverityNormalBg, SeverityNormalFg, stringResource(R.string.confirm_ocr_high))
                 OcrConfidence.MEDIUM -> Triple(SeverityElevatedBg, SeverityElevatedFg, stringResource(R.string.confirm_ocr_medium))
@@ -141,7 +192,7 @@ fun ConfirmMeasurementScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold
                     )
-                    if (parsed?.convertedFromMmol == true) {
+                    if (convertedFromMmol) {
                         Text(
                             text = "mmol/L değeri otomatik olarak mg/dL birimine çevrildi.",
                             color = bannerFg,
@@ -156,21 +207,21 @@ fun ConfirmMeasurementScreen(
                     label = stringResource(R.string.label_systolic),
                     unit = stringResource(R.string.unit_mmhg),
                     value = sysText,
-                    onValueChange = { sysText = it },
+                    onValueChange = onSysChange,
                     defaultStepBase = 120
                 )
                 BigNumberStepperField(
                     label = stringResource(R.string.label_diastolic),
                     unit = stringResource(R.string.unit_mmhg),
                     value = diaText,
-                    onValueChange = { diaText = it },
+                    onValueChange = onDiaChange,
                     defaultStepBase = 80
                 )
                 BigNumberStepperField(
                     label = stringResource(R.string.label_pulse),
                     unit = stringResource(R.string.unit_bpm),
                     value = pulseText,
-                    onValueChange = { pulseText = it },
+                    onValueChange = onPulseChange,
                     defaultStepBase = 72
                 )
             } else {
@@ -178,7 +229,7 @@ fun ConfirmMeasurementScreen(
                     label = stringResource(R.string.label_glucose),
                     unit = stringResource(R.string.unit_mgdl),
                     value = glucoseText,
-                    onValueChange = { glucoseText = it },
+                    onValueChange = onGlucoseChange,
                     defaultStepBase = 110
                 )
 
@@ -194,7 +245,7 @@ fun ConfirmMeasurementScreen(
                         }
                         FilterChip(
                             selected = glucoseContext == ctx,
-                            onClick = { glucoseContext = ctx },
+                            onClick = { onGlucoseContextChange(ctx) },
                             label = { Text(label, fontWeight = FontWeight.SemiBold) },
                             modifier = Modifier.weight(1f)
                         )
@@ -208,7 +259,7 @@ fun ConfirmMeasurementScreen(
 
             OutlinedTextField(
                 value = noteText,
-                onValueChange = { noteText = it },
+                onValueChange = onNoteChange,
                 label = { Text(stringResource(R.string.label_note)) },
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -218,24 +269,16 @@ fun ConfirmMeasurementScreen(
             Spacer(Modifier.height(4.dp))
 
             Button(
-                onClick = {
-                    viewModel.saveMeasurement(
-                        type = type,
-                        systolic = if (type == MeasurementType.BLOOD_PRESSURE) sysInt else null,
-                        diastolic = if (type == MeasurementType.BLOOD_PRESSURE) diaInt else null,
-                        pulse = if (type == MeasurementType.BLOOD_PRESSURE) pulseInt else null,
-                        glucoseMgDl = if (type == MeasurementType.BLOOD_GLUCOSE) glucoseInt else null,
-                        glucoseContext = if (type == MeasurementType.BLOOD_GLUCOSE) glucoseContext else null,
-                        note = noteText,
-                        onSaved = onSaved
-                    )
-                },
+                onClick = { onSave(sysInt, diaInt, pulseInt, glucoseInt) },
                 enabled = canSave,
-                colors = ButtonDefaults.buttonColors(containerColor = SeverityNormalFg),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = SeverityNormalFg,
+                    contentColor = Color.White
+                ),
                 shape = RoundedCornerShape(20.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(66.dp)
+                    .heightIn(min = 66.dp)
             ) {
                 Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(28.dp))
                 Spacer(Modifier.width(10.dp))
@@ -251,7 +294,7 @@ fun ConfirmMeasurementScreen(
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .heightIn(min = 52.dp)
             ) {
                 Icon(Icons.Default.CameraAlt, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
@@ -300,7 +343,7 @@ private fun BigNumberStepperField(
                     },
                     modifier = Modifier.size(54.dp)
                 ) {
-                    Icon(Icons.Default.Remove, contentDescription = "Azalt", modifier = Modifier.size(28.dp))
+                    Icon(Icons.Default.Remove, contentDescription = "$label azalt", modifier = Modifier.size(28.dp))
                 }
 
                 OutlinedTextField(
@@ -326,7 +369,7 @@ private fun BigNumberStepperField(
                     },
                     modifier = Modifier.size(54.dp)
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Artır", modifier = Modifier.size(28.dp))
+                    Icon(Icons.Default.Add, contentDescription = "$label artır", modifier = Modifier.size(28.dp))
                 }
             }
         }

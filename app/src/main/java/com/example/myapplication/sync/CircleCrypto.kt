@@ -1,6 +1,7 @@
 package com.example.myapplication.sync
 
 import com.example.myapplication.data.local.FamilyCircleEntity
+import java.net.URI
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.security.MessageDigest
@@ -25,6 +26,30 @@ object CircleCrypto {
     private const val GCM_IV_LENGTH_BYTES = 12
     private const val GCM_TAG_LENGTH_BITS = 128
     private const val INVITE_SCHEME_PREFIX = "saglik://join?"
+    const val MAX_RELAYS = 6
+    const val MAX_CIRCLE_NAME_LENGTH = 64
+
+    private val PRIVATE_172_REGEX = Regex("""^172\.(1[6-9]|2\d|3[0-1])\.""")
+
+    fun isValidPublicWssRelay(url: String): Boolean {
+        val trimmed = url.trim()
+        if (!trimmed.startsWith("wss://", ignoreCase = true)) return false
+        val uri = runCatching { URI(trimmed) }.getOrNull() ?: return false
+        if (!uri.scheme.equals("wss", ignoreCase = true)) return false
+        val host = uri.host?.lowercase() ?: return false
+        if (!host.contains('.')) return false
+        if (host == "localhost" ||
+            host == "::1" ||
+            host.startsWith("127.") ||
+            host.startsWith("10.") ||
+            host.startsWith("192.168.") ||
+            host.startsWith("169.254.") ||
+            PRIVATE_172_REGEX.containsMatchIn(host)
+        ) {
+            return false
+        }
+        return true
+    }
 
     private val secureRandom = SecureRandom()
 
@@ -100,13 +125,17 @@ object CircleCrypto {
         val key = params["k"]?.takeIf { runCatching { decodeKey(it).size == 32 }.getOrDefault(false) }
             ?: return null
         val name = params["n"]?.let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrNull() }
+            ?.trim()
             ?.takeIf { it.isNotBlank() }
+            ?.take(MAX_CIRCLE_NAME_LENGTH)
             ?: "Ailem"
         val relays = params["r"]
             ?.let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrNull() }
             ?.split(",")
             ?.map { it.trim() }
-            ?.filter { it.startsWith("wss://") || it.startsWith("ws://") }
+            ?.filter { isValidPublicWssRelay(it) }
+            ?.distinct()
+            ?.take(MAX_RELAYS)
             ?.ifEmpty { FamilyCircleEntity.DEFAULT_NOSTR_RELAYS }
             ?: FamilyCircleEntity.DEFAULT_NOSTR_RELAYS
 

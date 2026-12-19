@@ -150,12 +150,14 @@ class NostrRelayPool(
         relays: List<String>,
         timeoutMs: Long = 7_000L
     ): Boolean {
-        if (relays.isEmpty()) return false
+        val uniqueRelays = relays.distinct()
+        if (uniqueRelays.isEmpty()) return false
         val message = NostrProtocol.buildEventMessage(event)
         val result = CompletableDeferred<Boolean>()
+        val failedCount = java.util.concurrent.atomic.AtomicInteger(0)
         val tempSockets = mutableListOf<WebSocket>()
 
-        relays.distinct().forEach { url ->
+        uniqueRelays.forEach { url ->
             val request = Request.Builder().url(url).build()
             val ws = okHttpClient.newWebSocket(
                 request,
@@ -172,6 +174,18 @@ class NostrRelayPool(
                                 }
                             }
                             else -> Unit
+                        }
+                    }
+
+                    override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                        if (failedCount.incrementAndGet() >= uniqueRelays.size) {
+                            result.complete(false)
+                        }
+                    }
+
+                    override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                        if (failedCount.incrementAndGet() >= uniqueRelays.size) {
+                            result.complete(false)
                         }
                     }
                 }

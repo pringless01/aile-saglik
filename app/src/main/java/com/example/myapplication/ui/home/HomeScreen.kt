@@ -11,14 +11,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bloodtype
 import androidx.compose.material.icons.filled.CameraAlt
@@ -150,7 +153,10 @@ fun HomeScreen(
                     }
                     TextButton(onClick = { viewModel.setElderMode(!elderMode) }) {
                         Text(
-                            text = if (elderMode) "Aile" else "Kolay",
+                            text = stringResource(
+                                if (elderMode) R.string.home_switch_to_family
+                                else R.string.home_switch_to_elder
+                            ),
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -187,7 +193,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun ElderHomeContent(
+internal fun ElderHomeContent(
     modifier: Modifier,
     circle: FamilyCircleEntity?,
     relayStatus: RelayPoolStatus,
@@ -200,6 +206,7 @@ private fun ElderHomeContent(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -215,7 +222,7 @@ private fun ElderHomeContent(
             icon = Icons.Default.Favorite,
             containerColor = BpCardColor,
             onClick = onMeasureBloodPressure,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.heightIn(min = 140.dp)
         )
 
         BigActionCard(
@@ -224,7 +231,7 @@ private fun ElderHomeContent(
             icon = Icons.Default.Bloodtype,
             containerColor = GlucoseCardColor,
             onClick = onMeasureGlucose,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.heightIn(min = 140.dp)
         )
 
         if (latestMeasurement != null) {
@@ -244,7 +251,7 @@ private fun ElderHomeContent(
                 onClick = onOpenHistory,
                 modifier = Modifier
                     .weight(1f)
-                    .height(54.dp),
+                    .heightIn(min = 54.dp),
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Icon(Icons.Default.History, contentDescription = null)
@@ -255,7 +262,7 @@ private fun ElderHomeContent(
                 onClick = onOpenFamilyCircle,
                 modifier = Modifier
                     .weight(1f)
-                    .height(54.dp),
+                    .heightIn(min = 54.dp),
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Icon(Icons.Default.Groups, contentDescription = null)
@@ -286,22 +293,23 @@ private fun BigActionCard(
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
+                .fillMaxWidth()
+                .heightIn(min = 128.dp)
+                .padding(horizontal = 20.dp, vertical = 22.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(20.dp)
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Surface(
                 color = Color.White.copy(alpha = 0.2f),
                 shape = CircleShape,
-                modifier = Modifier.size(68.dp)
+                modifier = Modifier.size(64.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
                         tint = Color.White,
-                        modifier = Modifier.size(38.dp)
+                        modifier = Modifier.size(34.dp)
                     )
                 }
             }
@@ -312,12 +320,12 @@ private fun BigActionCard(
                 Text(
                     text = title,
                     color = Color.White,
-                    fontSize = 22.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
                 Text(
                     text = subtitle,
-                    color = Color.White.copy(alpha = 0.9f),
+                    color = Color.White.copy(alpha = 0.92f),
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
@@ -325,14 +333,14 @@ private fun BigActionCard(
                 imageVector = Icons.Default.CameraAlt,
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(30.dp)
             )
         }
     }
 }
 
 @Composable
-private fun FamilyDashboardContent(
+internal fun FamilyDashboardContent(
     modifier: Modifier,
     circle: FamilyCircleEntity?,
     relayStatus: RelayPoolStatus,
@@ -371,7 +379,10 @@ private fun FamilyDashboardContent(
             ) {
                 Button(
                     onClick = onMeasureBloodPressure,
-                    colors = ButtonDefaults.buttonColors(containerColor = BpCardColor),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = BpCardColor,
+                        contentColor = Color.White
+                    ),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .weight(1f)
@@ -383,7 +394,10 @@ private fun FamilyDashboardContent(
                 }
                 Button(
                     onClick = onMeasureGlucose,
-                    colors = ButtonDefaults.buttonColors(containerColor = GlucoseCardColor),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = GlucoseCardColor,
+                        contentColor = Color.White
+                    ),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .weight(1f)
@@ -652,12 +666,12 @@ fun MeasurementCard(
                     )
                 }
                 if (onDelete != null) {
-                    IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+                    IconButton(onClick = onDelete, modifier = Modifier.size(48.dp)) {
                         Icon(
                             imageVector = Icons.Default.DeleteOutline,
-                            contentDescription = "Sil",
+                            contentDescription = "${measurement.authorName} $formattedTime ölçümünü sil",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }

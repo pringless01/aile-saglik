@@ -26,7 +26,8 @@ class FamilySyncRepository(
     private val healthDao: HealthDao,
     private val prefs: UserPreferencesRepository,
     private val relayPool: NostrRelayPool,
-    private val notificationHelper: HealthNotificationHelper
+    private val notificationHelper: HealthNotificationHelper,
+    private val secretProtector: SecretProtector = NoOpSecretProtector
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var incomingCollectorJob: Job? = null
@@ -116,7 +117,7 @@ class FamilySyncRepository(
         val circle = FamilyCircleEntity(
             circleId = CircleCrypto.generateCircleId(),
             circleName = circleName.trim().ifBlank { "Ailem" },
-            sharedKeyBase64 = CircleCrypto.generateSharedKeyBase64(),
+            sharedKeyBase64 = secretProtector.protect(CircleCrypto.generateSharedKeyBase64()),
             relaysCsv = FamilyCircleEntity.DEFAULT_NOSTR_RELAYS.joinToString(","),
             createdAtMillis = System.currentTimeMillis()
         )
@@ -142,7 +143,7 @@ class FamilySyncRepository(
         val circle = FamilyCircleEntity(
             circleId = invite.circleId,
             circleName = invite.circleName,
-            sharedKeyBase64 = invite.sharedKeyBase64,
+            sharedKeyBase64 = secretProtector.protect(invite.sharedKeyBase64),
             relaysCsv = invite.relays.joinToString(","),
             createdAtMillis = System.currentTimeMillis()
         )
@@ -171,7 +172,7 @@ class FamilySyncRepository(
             CircleInvite(
                 circleId = circle.circleId,
                 circleName = circle.circleName,
-                sharedKeyBase64 = circle.sharedKeyBase64,
+                sharedKeyBase64 = secretProtector.unprotect(circle.sharedKeyBase64),
                 relays = circle.relayList()
             )
         )
@@ -269,8 +270,13 @@ class FamilySyncRepository(
         myPubKey: String,
         shouldNotify: Boolean
     ) {
+        val rawKey = secretProtector.unprotect(circle.sharedKeyBase64)
+        if (rawKey.isBlank()) {
+            Log.w(TAG, "Cannot decrypt event ${event.id}: family key unavailable")
+            return
+        }
         val plainJson = runCatching {
-            CircleCrypto.decrypt(event.content, circle.sharedKeyBase64)
+            CircleCrypto.decrypt(event.content, rawKey)
         }.onFailure {
             Log.d(TAG, "Ignoring undecryptable event ${event.id}")
         }.getOrNull() ?: return
@@ -332,8 +338,13 @@ class FamilySyncRepository(
             timestampMillis = measurement.timestampMillis,
             note = measurement.note
         )
+        val rawKey = secretProtector.unprotect(circle.sharedKeyBase64)
+        if (rawKey.isBlank()) {
+            Log.w(TAG, "Cannot encrypt measurement ${measurement.id}: family key unavailable")
+            return false
+        }
         val plainJson = json.encodeToString(SyncPayloadDto.serializer(), payload)
-        val encrypted = CircleCrypto.encrypt(plainJson, circle.sharedKeyBase64)
+        val encrypted = CircleCrypto.encrypt(plainJson, rawKey)
         val topicTag = CircleCrypto.circleTopicTag(circle.circleId)
 
         val event = NostrProtocol.createSignedEvent(

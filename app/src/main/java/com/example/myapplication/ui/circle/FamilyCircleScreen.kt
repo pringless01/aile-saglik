@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.circle
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +27,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -42,6 +44,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -60,6 +63,8 @@ import com.example.myapplication.R
 import com.example.myapplication.sync.QrCodeGenerator
 import com.example.myapplication.sync.RelayState
 import com.example.myapplication.ui.HealthViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -168,7 +173,11 @@ fun FamilyCircleScreen(
             } else {
                 // Active Circle Card + QR Code
                 val inviteUri = remember(active) { viewModel.buildInviteUri(active) }
-                val qrBitmap = remember(inviteUri) { QrCodeGenerator.generateBitmap(inviteUri, 640) }
+                val qrBitmap by produceState<Bitmap?>(initialValue = null, key1 = inviteUri) {
+                    value = withContext(Dispatchers.Default) {
+                        QrCodeGenerator.generateBitmap(inviteUri, 512)
+                    }
+                }
 
                 Card(
                     shape = RoundedCornerShape(24.dp),
@@ -203,13 +212,23 @@ fun FamilyCircleScreen(
                             shape = RoundedCornerShape(20.dp),
                             shadowElevation = 2.dp
                         ) {
-                            Image(
-                                bitmap = qrBitmap.asImageBitmap(),
-                                contentDescription = "Aile Çemberi QR Kodu",
-                                modifier = Modifier
-                                    .size(240.dp)
-                                    .padding(12.dp)
-                            )
+                            val rendered = qrBitmap
+                            if (rendered != null) {
+                                Image(
+                                    bitmap = rendered.asImageBitmap(),
+                                    contentDescription = "Aile Çemberi QR Kodu",
+                                    modifier = Modifier
+                                        .size(240.dp)
+                                        .padding(12.dp)
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier.size(240.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator()
+                                }
+                            }
                         }
 
                         Text(

@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.myapplication.data.model.UserProfile
+import com.example.myapplication.sync.SecretProtector
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -17,7 +18,10 @@ private val Context.userPreferencesDataStore: DataStore<Preferences> by preferen
     name = "aile_saglik_prefs"
 )
 
-class UserPreferencesRepository(private val context: Context) {
+class UserPreferencesRepository(
+    private val context: Context,
+    private val secretProtector: SecretProtector
+) {
 
     private object Keys {
         val MEMBER_NAME = stringPreferencesKey("member_name")
@@ -32,7 +36,7 @@ class UserPreferencesRepository(private val context: Context) {
     val userProfile: Flow<UserProfile> = context.userPreferencesDataStore.data.map { prefs ->
         UserProfile(
             memberName = prefs[Keys.MEMBER_NAME].orEmpty(),
-            nostrPrivateKeyHex = prefs[Keys.NOSTR_PRIV_KEY].orEmpty(),
+            nostrPrivateKeyHex = secretProtector.unprotect(prefs[Keys.NOSTR_PRIV_KEY].orEmpty()),
             nostrPublicKeyHex = prefs[Keys.NOSTR_PUB_KEY].orEmpty(),
             elderModeEnabled = prefs[Keys.ELDER_MODE] ?: true,
             liveSyncEnabled = prefs[Keys.LIVE_SYNC] ?: true,
@@ -50,7 +54,7 @@ class UserPreferencesRepository(private val context: Context) {
         }
         val (privHex, pubHex) = generateKeyPair()
         context.userPreferencesDataStore.edit { prefs ->
-            prefs[Keys.NOSTR_PRIV_KEY] = privHex
+            prefs[Keys.NOSTR_PRIV_KEY] = secretProtector.protect(privHex)
             prefs[Keys.NOSTR_PUB_KEY] = pubHex
         }
         return privHex to pubHex
