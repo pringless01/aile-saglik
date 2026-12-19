@@ -1,0 +1,29 @@
+# Katkıda Bulunma Rehberi / Contributing Guide
+
+**Aile Sağlık** projesine katkıda bulunmak istediğiniz için teşekkürler! Bu proje tamamen açık kaynaklı, kar amacı gütmeyen ve sunucu maliyeti gerektirmeyen bir aile sağlık takip uygulamasıdır.
+
+---
+
+## Nasıl Katkıda Bulunabilirsiniz?
+
+### 1. Yeni Dil Çevirisi Ekleme (Çok Kolay — `good first issue`)
+1. `app/src/main/res/values-en/strings.xml` dosyasını kopyalayın.
+2. Yeni dil klasörü oluşturun (ör. Almanca için `values-de/strings.xml`, Arapça için `values-ar/strings.xml`, İspanyolca için `values-es/strings.xml`).
+3. Tüm `<string>` değerlerini çevirip Pull Request açın.
+
+### 2. Tansiyon / Şeker Cihazı OCR İyileştirmeleri
+Farklı marka cihazların (Omron, Beurer, Microlife, Braun, Accu-Chek, Contour Plus vb.) 7-segment LCD yerleşimleri farklı olabilir:
+- Ayrıştırma mantığı: `app/src/main/java/com/example/myapplication/ocr/MeasurementOcrParser.kt`
+- Birim testleri: `app/src/test/java/com/example/myapplication/MeasurementOcrParserTest.kt`
+- Yeni bir cihaz düzeni için örnek `OcrTextBlock` test senaryosu ekleyerek PR gönderebilirsiniz.
+
+### 3. Kod Katkısı ve Test Çalıştırma
+```bash
+# Birim testlerini çalıştır
+./gradlew :app:testDebugUnitTest
+
+# Debug APK derle
+./gradlew :app:assembleDebug
+```
+
+Lütfen PR açmadan önce tüm birim testlerinin geçtiğinden emin olun. GitHub Actions CI her PR'da testleri otomatik çalıştırır.

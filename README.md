@@ -1,8 +1,17 @@
-# Aile Sağlık / Family Health
+# 🩺 Aile Sağlık / Family Health
+
+[![Android CI](https://github.com/pringless01/aile-saglik/actions/workflows/android-ci.yml/badge.svg)](https://github.com/pringless01/aile-saglik/actions/workflows/android-ci.yml)
+[![Latest Release](https://img.shields.io/github/v/release/pringless01/aile-saglik?include_prereleases&label=APK%20Release&color=0B6E6E)](https://github.com/pringless01/aile-saglik/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/Android-API%2024%2B-3DDC84?logo=android&logoColor=white)](https://github.com/pringless01/aile-saglik)
+[![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)](https://github.com/pringless01/aile-saglik)
+[![Server Cost](https://img.shields.io/badge/Server%20Cost-%240%20Serverless-brightgreen)](https://github.com/pringless01/aile-saglik)
 
 **Büyüklerimiz için fotoğraf ile otomatik tansiyon ve kan şekeri kaydeden, sunucusuz (0 TL maliyetli) ve uçtan uca şifreli açık kaynaklı aile sağlık takip uygulaması.**
 
 *An open-source, serverless Android app for elderly parents and families to record blood pressure and blood glucose by taking a photo, synced over public Nostr relays with end-to-end encryption and instant notifications.*
+
+📥 **[En Son Android APK'yı İndir / Download Latest APK →](https://github.com/pringless01/aile-saglik/releases)**
 
 ---
 
@@ -85,13 +94,7 @@ flowchart LR
 
 ## Katkıda Bulunma / Contributing
 
-Bu proje tamamen açık kaynaklı ve kar amacı gütmeyen bir topluluk girişimidir. Özellikle şu alanlarda katkılarınızı bekliyoruz:
-- Farklı tansiyon ve şeker cihazlarının 7-segment LCD ekranları için OCR doğruluk iyileştirmeleri
-- Yeni dil çevirileri (`app/src/main/res/values-xx/strings.xml`)
-- Doktor raporu (PDF/CSV) dışa aktarımı ve ilaç/ölçüm hatırlatıcıları
-- Erişilebilirlik (TalkBack, sesli onay, yazı tipi ölçekleme) geliştirmeleri
-
-Issue açabilir veya Pull Request gönderebilirsiniz!
+Katkı rehberi için [CONTRIBUTING.md](CONTRIBUTING.md) dosyasına göz atabilir, [açık görevlerden (Issues)](https://github.com/pringless01/aile-saglik/issues) birini seçerek hemen başlayabilirsiniz!
 
 ---
 
