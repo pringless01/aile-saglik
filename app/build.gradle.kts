@@ -61,6 +61,7 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.androidx.camera.mlkit.vision)
+    implementation(libs.androidx.exifinterface)
     implementation(libs.mlkit.text.recognition)
     implementation(libs.mlkit.barcode.scanning)
 

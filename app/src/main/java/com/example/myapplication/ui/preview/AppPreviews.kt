@@ -10,6 +10,7 @@ import com.example.myapplication.data.local.MeasurementEntity
 import com.example.myapplication.data.model.GlucoseContext
 import com.example.myapplication.data.model.MeasurementType
 import com.example.myapplication.data.model.SyncStatus
+import com.example.myapplication.ocr.AlternativeReading
 import com.example.myapplication.ocr.OcrConfidence
 import com.example.myapplication.sync.RelayPoolStatus
 import com.example.myapplication.sync.RelayState
@@ -170,6 +171,34 @@ fun ConfirmMeasurementLargeFontPreview() {
             glucoseText = "",
             glucoseContext = GlucoseContext.FASTING,
             noteText = "Sabah ölçümü",
+            onSysChange = {},
+            onDiaChange = {},
+            onPulseChange = {},
+            onGlucoseChange = {},
+            onGlucoseContextChange = {},
+            onNoteChange = {},
+            onRetake = {},
+            onSave = { _, _, _, _ -> }
+        )
+    }
+}
+
+@Preview(name = "Confirm Screen - Absurd Value Warning", widthDp = 380, heightDp = 820)
+@Composable
+fun ConfirmAbsurdWarningPreview() {
+    MyApplicationTheme(darkTheme = false) {
+        ConfirmMeasurementContent(
+            type = MeasurementType.BLOOD_PRESSURE,
+            confidence = OcrConfidence.MEDIUM,
+            convertedFromMmol = false,
+            consensusCount = 1,
+            alternatives = listOf(AlternativeReading(systolic = 125, diastolic = 78, pulse = 72, label = "125 / 78 (72)")),
+            sysText = "185",
+            diaText = "78",
+            pulseText = "72",
+            glucoseText = "",
+            glucoseContext = GlucoseContext.FASTING,
+            noteText = "",
             onSysChange = {},
             onDiaChange = {},
             onPulseChange = {},

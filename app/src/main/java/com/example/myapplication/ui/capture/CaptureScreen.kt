@@ -13,6 +13,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
@@ -50,12 +51,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,6 +74,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -86,9 +91,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.myapplication.R
 import com.example.myapplication.data.model.MeasurementType
+import com.example.myapplication.ocr.GrayImage
 import com.example.myapplication.ocr.LcdImagePreprocessor
 import com.example.myapplication.ui.HealthViewModel
 import java.util.concurrent.Executors
+import kotlin.math.roundToInt
 
 internal tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -115,6 +122,19 @@ fun CaptureScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val isAnalyzing by viewModel.isAnalyzingPhoto.collectAsStateWithLifecycle()
+    val liveQuality by viewModel.liveQualityReport.collectAsStateWithLifecycle()
+    val feedback by viewModel.feedbackMessage.collectAsStateWithLifecycle()
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(type) {
+        viewModel.clearLivePreReads()
+    }
+    LaunchedEffect(feedback) {
+        feedback?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearFeedbackMessage()
+        }
+    }
 
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -127,6 +147,7 @@ fun CaptureScreen(
     var boundCamera by remember { mutableStateOf<Camera?>(null) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var captureError by remember { mutableStateOf<String?>(null) }
+    var previewAspectRatio by remember { mutableStateOf<Float?>(null) }
 
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
@@ -142,8 +163,12 @@ fun CaptureScreen(
     }
 
     val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
+    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     DisposableEffect(Unit) {
-        onDispose { cameraExecutor.shutdown() }
+        onDispose {
+            cameraExecutor.shutdown()
+            analysisExecutor.shutdown()
+        }
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -169,6 +194,7 @@ fun CaptureScreen(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -310,7 +336,13 @@ fun CaptureScreen(
                 .background(Color.Black)
         ) {
             AndroidView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onSizeChanged { size ->
+                        if (size.height > 0 && size.width > 0) {
+                            previewAspectRatio = size.width.toFloat() / size.height.toFloat()
+                        }
+                    },
                 factory = { ctx ->
                     val previewView = PreviewView(ctx).apply {
                         scaleType = PreviewView.ScaleType.FILL_CENTER
@@ -326,15 +358,46 @@ fun CaptureScreen(
                                 .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                                 .build()
                             imageCapture = capture
-                            runCatching {
+
+                            val liveAnalysis = ImageAnalysis.Builder()
+                                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                                .build()
+                            liveAnalysis.setAnalyzer(analysisExecutor) { image ->
+                                try {
+                                    if (!isAnalyzing) {
+                                        val gray = extractUprightGuideGray(image, previewAspectRatio)
+                                        if (gray != null) {
+                                            viewModel.onLiveFrameAnalyzed(gray, type)
+                                        }
+                                    }
+                                } finally {
+                                    image.close()
+                                }
+                            }
+
+                            try {
                                 cameraProvider.unbindAll()
                                 boundCamera = cameraProvider.bindToLifecycle(
                                     lifecycleOwner,
                                     CameraSelector.DEFAULT_BACK_CAMERA,
                                     preview,
-                                    capture
+                                    capture,
+                                    liveAnalysis
                                 )
-                            }.onFailure { err ->
+                            } catch (_: IllegalArgumentException) {
+                                // Legacy 2-stream hardware fallback (preview + capture only)
+                                runCatching {
+                                    cameraProvider.unbindAll()
+                                    boundCamera = cameraProvider.bindToLifecycle(
+                                        lifecycleOwner,
+                                        CameraSelector.DEFAULT_BACK_CAMERA,
+                                        preview,
+                                        capture
+                                    )
+                                }.onFailure { err ->
+                                    captureError = err.message
+                                }
+                            } catch (err: Exception) {
                                 captureError = err.message
                             }
                         },
@@ -344,12 +407,12 @@ fun CaptureScreen(
                 }
             )
 
-            // Guide box overlay for aligning the LCD screen
+            // Guide box overlay for aligning the LCD screen (uses exact shared crop constants)
             GuideFrameOverlay(modifier = Modifier.fillMaxSize())
 
             // Instruction pill at top
             Surface(
-                color = Color.Black.copy(alpha = 0.7f),
+                color = Color.Black.copy(alpha = 0.72f),
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -385,19 +448,42 @@ fun CaptureScreen(
                 }
             }
 
-            // Bottom elder-friendly capture controls
+            // Bottom elder-friendly capture controls + live quality feedback chip
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .background(Color.Black.copy(alpha = 0.72f))
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .background(Color.Black.copy(alpha = 0.74f))
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                liveQuality?.let { quality ->
+                    val (chipBg, chipTextRes) = when {
+                        quality.isTooDark -> Color(0xFFD84315) to R.string.capture_quality_dark
+                        quality.hasHeavyGlare -> Color(0xFFEF6C00) to R.string.capture_quality_glare
+                        quality.isBlurry -> Color(0xFFEF6C00) to R.string.capture_quality_blurry
+                        else -> Color(0xFF0D5B26) to R.string.capture_quality_ok
+                    }
+                    Surface(
+                        color = chipBg,
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            text = stringResource(chipTextRes),
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+
                 Button(
                     onClick = {
                         val capture = imageCapture ?: return@Button
                         captureError = null
+                        val aspectSnapshot = previewAspectRatio
                         capture.takePicture(
                             cameraExecutor,
                             object : ImageCapture.OnImageCapturedCallback() {
@@ -415,6 +501,7 @@ fun CaptureScreen(
                                                 bitmap = upright,
                                                 type = type,
                                                 cropToGuideBox = true,
+                                                previewAspectRatio = aspectSnapshot,
                                                 onComplete = onPhotoAnalyzed
                                             )
                                         }
@@ -513,6 +600,96 @@ fun CaptureScreen(
     }
 }
 
+/**
+ * Extracts an upright, downsampled [GrayImage] directly from CameraX YUV_420_888 plane 0
+ * (respecting rowStride, pixelStride, and rotationDegrees) without allocating a Bitmap.
+ */
+private fun extractUprightGuideGray(
+    image: ImageProxy,
+    previewAspectRatio: Float?
+): GrayImage? = runCatching {
+    val plane = image.planes.firstOrNull() ?: return null
+    val buffer = plane.buffer
+    val rowStride = plane.rowStride
+    val pixelStride = plane.pixelStride
+    val rawW = image.width
+    val rawH = image.height
+    val rotation = ((image.imageInfo.rotationDegrees % 360) + 360) % 360
+
+    val uprightW = if (rotation == 90 || rotation == 270) rawH else rawW
+    val uprightH = if (rotation == 90 || rotation == 270) rawW else rawH
+
+    val visW: Float
+    val visH: Float
+    val offX: Float
+    val offY: Float
+    if (previewAspectRatio != null && previewAspectRatio > 0f) {
+        val srcAspect = uprightW.toFloat() / uprightH.toFloat()
+        if (srcAspect > previewAspectRatio) {
+            visH = uprightH.toFloat()
+            visW = visH * previewAspectRatio
+            offX = (uprightW - visW) / 2f
+            offY = 0f
+        } else {
+            visW = uprightW.toFloat()
+            visH = visW / previewAspectRatio
+            offX = 0f
+            offY = (uprightH - visH) / 2f
+        }
+    } else {
+        visW = uprightW.toFloat()
+        visH = uprightH.toFloat()
+        offX = 0f
+        offY = 0f
+    }
+
+    val boxW = visW * LcdImagePreprocessor.GUIDE_WIDTH_FRAC
+    val boxH = visH * LcdImagePreprocessor.GUIDE_HEIGHT_FRAC
+    val left = (offX + (visW - boxW) / 2f).roundToInt().coerceIn(0, uprightW - 1)
+    val top = (offY + (visH - boxH) / LcdImagePreprocessor.GUIDE_VERTICAL_BIAS).roundToInt().coerceIn(0, uprightH - 1)
+    val cropW = boxW.roundToInt().coerceIn(1, uprightW - left)
+    val cropH = boxH.roundToInt().coerceIn(1, uprightH - top)
+
+    val step = maxOf(1, cropW / 380)
+    val outW = (cropW / step).coerceAtLeast(1)
+    val outH = (cropH / step).coerceAtLeast(1)
+    val out = IntArray(outW * outH)
+    val limit = buffer.limit()
+
+    for (oy in 0 until outH) {
+        val uy = top + oy * step
+        val dstOff = oy * outW
+        for (ox in 0 until outW) {
+            val ux = left + ox * step
+            val sx: Int
+            val sy: Int
+            when (rotation) {
+                90 -> {
+                    sx = uy
+                    sy = rawH - 1 - ux
+                }
+                180 -> {
+                    sx = rawW - 1 - ux
+                    sy = rawH - 1 - uy
+                }
+                270 -> {
+                    sx = rawW - 1 - uy
+                    sy = ux
+                }
+                else -> {
+                    sx = ux
+                    sy = uy
+                }
+            }
+            val pos = sy * rowStride + sx * pixelStride
+            if (pos in 0 until limit) {
+                out[dstOff + ox] = buffer.get(pos).toInt() and 0xFF
+            }
+        }
+    }
+    GrayImage(outW, outH, out)
+}.getOrNull()
+
 @Composable
 private fun GuideFrameOverlay(modifier: Modifier = Modifier) {
     Canvas(
@@ -520,10 +697,10 @@ private fun GuideFrameOverlay(modifier: Modifier = Modifier) {
             compositingStrategy = CompositingStrategy.Offscreen
         }
     ) {
-        val boxWidth = size.width * 0.86f
-        val boxHeight = size.height * 0.44f
+        val boxWidth = size.width * LcdImagePreprocessor.GUIDE_WIDTH_FRAC
+        val boxHeight = size.height * LcdImagePreprocessor.GUIDE_HEIGHT_FRAC
         val left = (size.width - boxWidth) / 2f
-        val top = (size.height - boxHeight) / 2.2f
+        val top = (size.height - boxHeight) / LcdImagePreprocessor.GUIDE_VERTICAL_BIAS
 
         drawRect(color = Color.Black.copy(alpha = 0.48f))
         drawRoundRect(

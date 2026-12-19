@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.capture
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,10 +22,12 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
@@ -40,6 +43,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,7 +62,12 @@ import com.example.myapplication.data.model.GlucoseContext
 import com.example.myapplication.data.model.HealthEvaluator
 import com.example.myapplication.data.model.HealthSeverity
 import com.example.myapplication.data.model.MeasurementType
+import com.example.myapplication.ocr.AlternativeReading
+import com.example.myapplication.ocr.MeasurementPlausibilityChecker
 import com.example.myapplication.ocr.OcrConfidence
+import com.example.myapplication.ocr.OcrFailureReason
+import com.example.myapplication.ocr.PlausibilityWarning
+import com.example.myapplication.ocr.WarningLevel
 import com.example.myapplication.ui.HealthViewModel
 import com.example.myapplication.ui.theme.SeverityElevatedBg
 import com.example.myapplication.ui.theme.SeverityElevatedFg
@@ -68,6 +77,7 @@ import com.example.myapplication.ui.theme.SeverityLowBg
 import com.example.myapplication.ui.theme.SeverityLowFg
 import com.example.myapplication.ui.theme.SeverityNormalBg
 import com.example.myapplication.ui.theme.SeverityNormalFg
+import java.util.Locale
 
 @Composable
 fun ConfirmMeasurementScreen(
@@ -85,11 +95,19 @@ fun ConfirmMeasurementScreen(
     var glucoseText by rememberSaveable(parsed) { mutableStateOf(parsed?.glucoseMgDl?.toString().orEmpty()) }
     var glucoseContext by rememberSaveable { mutableStateOf(GlucoseContext.FASTING) }
     var noteText by rememberSaveable { mutableStateOf("") }
+    var absurdConfirmed by rememberSaveable(sysText, diaText, pulseText, glucoseText) { mutableStateOf(false) }
 
     ConfirmMeasurementContent(
         type = type,
         confidence = parsed?.confidence ?: OcrConfidence.LOW,
         convertedFromMmol = parsed?.convertedFromMmol == true,
+        convertedFromKpa = parsed?.convertedFromKpa == true,
+        consensusCount = parsed?.consensusCount ?: 1,
+        failureReason = parsed?.failureReason,
+        ocrWarnings = parsed?.warnings.orEmpty(),
+        alternatives = parsed?.alternatives.orEmpty(),
+        absurdConfirmed = absurdConfirmed,
+        onAbsurdConfirmedChange = { absurdConfirmed = it },
         sysText = sysText,
         diaText = diaText,
         pulseText = pulseText,
@@ -102,6 +120,12 @@ fun ConfirmMeasurementScreen(
         onGlucoseChange = { glucoseText = it },
         onGlucoseContextChange = { glucoseContext = it },
         onNoteChange = { noteText = it },
+        onApplyAlternative = { alt ->
+            if (alt.systolic != null) sysText = alt.systolic.toString()
+            if (alt.diastolic != null) diaText = alt.diastolic.toString()
+            if (alt.pulse != null) pulseText = alt.pulse.toString()
+            if (alt.glucoseMgDl != null) glucoseText = alt.glucoseMgDl.toString()
+        },
         onRetake = onRetake,
         onSave = { sysInt, diaInt, pulseInt, glucoseInt ->
             viewModel.saveMeasurement(
@@ -137,17 +161,46 @@ internal fun ConfirmMeasurementContent(
     onGlucoseContextChange: (GlucoseContext) -> Unit,
     onNoteChange: (String) -> Unit,
     onRetake: () -> Unit,
-    onSave: (sysInt: Int?, diaInt: Int?, pulseInt: Int?, glucoseInt: Int?) -> Unit
+    onSave: (sysInt: Int?, diaInt: Int?, pulseInt: Int?, glucoseInt: Int?) -> Unit,
+    convertedFromKpa: Boolean = false,
+    consensusCount: Int = 1,
+    failureReason: OcrFailureReason? = null,
+    ocrWarnings: List<PlausibilityWarning> = emptyList(),
+    alternatives: List<AlternativeReading> = emptyList(),
+    absurdConfirmed: Boolean = false,
+    onAbsurdConfirmedChange: (Boolean) -> Unit = {},
+    onApplyAlternative: (AlternativeReading) -> Unit = {}
 ) {
     val sysInt = sysText.toIntOrNull()
     val diaInt = diaText.toIntOrNull()
     val pulseInt = pulseText.toIntOrNull()
     val glucoseInt = glucoseText.toIntOrNull()
 
-    val canSave = when (type) {
-        MeasurementType.BLOOD_PRESSURE -> sysInt != null && diaInt != null && sysInt in 50..280 && diaInt in 30..180
+    val isTurkish = Locale.getDefault().language == "tr"
+
+    val liveWarnings = remember(type, sysInt, diaInt, pulseInt, glucoseInt, glucoseContext, ocrWarnings) {
+        val staticOcrOnly = ocrWarnings.filter {
+            it.code.startsWith("BG_CONTROL") || it.code.startsWith("BG_KETONE") || it.code == "BG_MMOL_DROPPED_DOT"
+        }
+        val dynamic = MeasurementPlausibilityChecker.evaluate(
+            type = type,
+            systolic = sysInt,
+            diastolic = diaInt,
+            pulse = pulseInt,
+            glucoseMgDl = glucoseInt,
+            glucoseContext = glucoseContext
+        )
+        (staticOcrOnly + dynamic).distinctBy { it.code }
+    }
+
+    val hasInvertedBp = liveWarnings.any { it.code == "BP_INVERTED" }
+    val hasCriticalAbsurd = liveWarnings.any { it.level == WarningLevel.CRITICAL_ABSURD && it.code != "BP_INVERTED" }
+
+    val basicValid = when (type) {
+        MeasurementType.BLOOD_PRESSURE -> sysInt != null && diaInt != null && sysInt in 50..280 && diaInt in 30..180 && !hasInvertedBp
         MeasurementType.BLOOD_GLUCOSE -> glucoseInt != null && glucoseInt in 20..650
     }
+    val canSave = basicValid && (!hasCriticalAbsurd || absurdConfirmed)
 
     val severity = when (type) {
         MeasurementType.BLOOD_PRESSURE -> HealthEvaluator.evaluateBloodPressure(sysInt, diaInt)
@@ -174,10 +227,29 @@ internal fun ConfirmMeasurementContent(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            val (bannerBg, bannerFg, bannerText) = when (confidence) {
-                OcrConfidence.HIGH -> Triple(SeverityNormalBg, SeverityNormalFg, stringResource(R.string.confirm_ocr_high))
-                OcrConfidence.MEDIUM -> Triple(SeverityElevatedBg, SeverityElevatedFg, stringResource(R.string.confirm_ocr_medium))
-                OcrConfidence.LOW -> Triple(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant, stringResource(R.string.confirm_ocr_low))
+            // OCR confidence / diagnostic failure banner
+            val bannerText = when {
+                confidence == OcrConfidence.HIGH && consensusCount >= 2 ->
+                    stringResource(R.string.confirm_ocr_high_consensus, consensusCount)
+                confidence == OcrConfidence.HIGH ->
+                    stringResource(R.string.confirm_ocr_high)
+                confidence == OcrConfidence.MEDIUM ->
+                    stringResource(R.string.confirm_ocr_medium)
+                else -> failureReasonMessage(type, failureReason)
+            }
+            val (bannerBg, bannerFg) = when (confidence) {
+                OcrConfidence.HIGH -> SeverityNormalBg to SeverityNormalFg
+                OcrConfidence.MEDIUM -> SeverityElevatedBg to SeverityElevatedFg
+                OcrConfidence.LOW -> {
+                    if (failureReason is OcrFailureReason.DeviceErrorCode ||
+                        failureReason is OcrFailureReason.MeterExtremeFlag ||
+                        failureReason is OcrFailureReason.OutOfMedicalRange
+                    ) {
+                        SeverityElevatedBg to SeverityElevatedFg
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                }
             }
 
             Surface(
@@ -185,7 +257,10 @@ internal fun ConfirmMeasurementContent(
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Text(
                         text = bannerText,
                         color = bannerFg,
@@ -194,12 +269,52 @@ internal fun ConfirmMeasurementContent(
                     )
                     if (convertedFromMmol) {
                         Text(
-                            text = "mmol/L değeri otomatik olarak mg/dL birimine çevrildi.",
+                            text = stringResource(R.string.confirm_converted_mmol),
+                            color = bannerFg,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    if (convertedFromKpa) {
+                        Text(
+                            text = stringResource(R.string.confirm_converted_kpa),
                             color = bannerFg,
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
                 }
+            }
+
+            // 1-tap alternative OCR candidates from competing passes
+            if (alternatives.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = stringResource(R.string.confirm_alternatives_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        alternatives.forEach { alt ->
+                            FilterChip(
+                                selected = false,
+                                onClick = { onApplyAlternative(alt) },
+                                label = { Text(stringResource(R.string.confirm_apply_alternative, alt.label)) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Live physiological / absurd-value warning cards
+            liveWarnings.forEach { warning ->
+                PlausibilityWarningCard(
+                    warning = warning,
+                    isTurkish = isTurkish,
+                    onApplySuggestion = onApplyAlternative
+                )
             }
 
             if (type == MeasurementType.BLOOD_PRESSURE) {
@@ -253,8 +368,36 @@ internal fun ConfirmMeasurementContent(
                 }
             }
 
-            if (canSave) {
+            if (basicValid) {
                 SeverityPreviewBanner(severity)
+            }
+
+            // Safety gate requiring explicit check before saving absurd readings
+            if (basicValid && hasCriticalAbsurd) {
+                Card(
+                    onClick = { onAbsurdConfirmedChange(!absurdConfirmed) },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = SeverityHighBg),
+                    border = BorderStroke(1.5.dp, SeverityHighFg),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Checkbox(
+                            checked = absurdConfirmed,
+                            onCheckedChange = onAbsurdConfirmedChange
+                        )
+                        Text(
+                            text = stringResource(R.string.confirm_absurd_gate),
+                            color = SeverityHighFg,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
 
             OutlinedTextField(
@@ -299,6 +442,89 @@ internal fun ConfirmMeasurementContent(
                 Icon(Icons.Default.CameraAlt, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.confirm_retake), fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun failureReasonMessage(
+    type: MeasurementType,
+    reason: OcrFailureReason?
+): String = when (reason) {
+    is OcrFailureReason.DeviceErrorCode -> stringResource(R.string.confirm_fail_device_error, reason.code)
+    is OcrFailureReason.MeterExtremeFlag -> stringResource(R.string.confirm_fail_extreme_flag, reason.flag)
+    is OcrFailureReason.OutOfMedicalRange -> {
+        val nums = if (reason.detectedNumbers.isNotEmpty()) {
+            val base = reason.detectedNumbers.joinToString(", ")
+            if (reason.hintUnit != null) "'$base ${reason.hintUnit}'" else "'$base'"
+        } else {
+            reason.hintUnit ?: "-"
+        }
+        val resId = if (type == MeasurementType.BLOOD_PRESSURE) {
+            R.string.confirm_fail_out_of_range_bp
+        } else {
+            R.string.confirm_fail_out_of_range_glucose
+        }
+        stringResource(resId, nums)
+    }
+    OcrFailureReason.ImageBlurry -> stringResource(R.string.confirm_fail_blurry)
+    OcrFailureReason.ImageGlare -> stringResource(R.string.confirm_fail_glare)
+    OcrFailureReason.ImageTooDark -> stringResource(R.string.confirm_fail_dark)
+    OcrFailureReason.NoDigitsFound, null -> stringResource(R.string.confirm_ocr_low)
+}
+
+@Composable
+private fun PlausibilityWarningCard(
+    warning: PlausibilityWarning,
+    isTurkish: Boolean,
+    onApplySuggestion: (AlternativeReading) -> Unit
+) {
+    val isCritical = warning.level == WarningLevel.CRITICAL_ABSURD
+    val bg = if (isCritical) SeverityHighBg else SeverityElevatedBg
+    val fg = if (isCritical) SeverityHighFg else SeverityElevatedFg
+    val message = if (isTurkish) warning.messageTr else warning.messageEn
+
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = bg),
+        border = BorderStroke(1.dp, fg.copy(alpha = 0.6f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Warning,
+                    contentDescription = null,
+                    tint = fg,
+                    modifier = Modifier.size(22.dp)
+                )
+                Text(
+                    text = message,
+                    color = fg,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            val suggestion = warning.suggestedAlternative
+            if (suggestion != null) {
+                OutlinedButton(
+                    onClick = { onApplySuggestion(suggestion) },
+                    border = BorderStroke(1.dp, fg),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = fg),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.confirm_apply_alternative, suggestion.label),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
     }
@@ -391,7 +617,7 @@ private fun SeverityPreviewBanner(severity: HealthSeverity) {
         modifier = Modifier.fillMaxWidth()
     ) {
         Text(
-            text = "Değerlendirme: $label",
+            text = stringResource(R.string.confirm_assessment_label, label),
             color = fg,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,

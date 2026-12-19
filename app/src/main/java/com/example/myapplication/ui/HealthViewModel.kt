@@ -12,9 +12,15 @@ import com.example.myapplication.data.model.GlucoseContext
 import com.example.myapplication.data.model.MeasurementType
 import com.example.myapplication.data.model.UserProfile
 import com.example.myapplication.ocr.DeviceOcrEngine
+import com.example.myapplication.ocr.GrayImage
 import com.example.myapplication.ocr.LcdImagePreprocessor
+import com.example.myapplication.ocr.LcdPixelPipeline
+import com.example.myapplication.ocr.LcdPolarity
+import com.example.myapplication.ocr.LcdQualityReport
+import com.example.myapplication.ocr.MeasurementOcrParser
 import com.example.myapplication.ocr.OcrConfidence
 import com.example.myapplication.ocr.ParsedMeasurementResult
+import com.example.myapplication.ocr.SevenSegmentRecognizer
 import com.example.myapplication.sync.FamilySyncRepository
 import com.example.myapplication.sync.RelayPoolStatus
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +31,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 class HealthViewModel(
     private val repository: FamilySyncRepository,
@@ -60,11 +68,19 @@ class HealthViewModel(
     private val _isAnalyzingPhoto = MutableStateFlow(false)
     val isAnalyzingPhoto: StateFlow<Boolean> = _isAnalyzingPhoto.asStateFlow()
 
+    private val _liveQualityReport = MutableStateFlow<LcdQualityReport?>(null)
+    val liveQualityReport: StateFlow<LcdQualityReport?> = _liveQualityReport.asStateFlow()
+
     private val _isSyncing = MutableStateFlow(false)
     val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
 
     private val _feedbackMessage = MutableStateFlow<String?>(null)
     val feedbackMessage: StateFlow<String?> = _feedbackMessage.asStateFlow()
+
+    private val liveBufferLock = Any()
+    private val livePreReadBuffer = ArrayDeque<ParsedMeasurementResult>()
+    private val lastLiveAnalyzeMs = AtomicLong(0L)
+    private val isLiveFrameRunning = AtomicBoolean(false)
 
     init {
         viewModelScope.launch {
@@ -80,6 +96,55 @@ class HealthViewModel(
     fun clearFeedbackMessage() {
         _feedbackMessage.value = null
     }
+
+    fun clearLivePreReads() {
+        synchronized(liveBufferLock) {
+            livePreReadBuffer.clear()
+        }
+        _liveQualityReport.value = null
+    }
+
+    fun onLiveFrameAnalyzed(gray: GrayImage, type: MeasurementType) {
+        val now = System.currentTimeMillis()
+        if (now - lastLiveAnalyzeMs.get() < LIVE_THROTTLE_MS) return
+        if (!isLiveFrameRunning.compareAndSet(false, true)) return
+        lastLiveAnalyzeMs.set(now)
+
+        viewModelScope.launch(Dispatchers.Default) {
+            try {
+                val report = LcdPixelPipeline.analyzeQuality(gray)
+                _liveQualityReport.value = report
+
+                if (!report.isBlurry && !report.isTooDark) {
+                    val invert = report.detectedPolarity == LcdPolarity.LIGHT_ON_DARK
+                    val binary = LcdPixelPipeline.morphologicalClose(
+                        LcdPixelPipeline.adaptiveThreshold(gray, invert = invert)
+                    )
+                    val blocks = SevenSegmentRecognizer.recognize(binary)
+                    if (blocks.isNotEmpty()) {
+                        val parsed = MeasurementOcrParser.parse(blocks, type)
+                        if (parsed.confidence != OcrConfidence.LOW) {
+                            synchronized(liveBufferLock) {
+                                livePreReadBuffer.addLast(parsed)
+                                while (livePreReadBuffer.size > MAX_LIVE_SNAPSHOTS) {
+                                    livePreReadBuffer.removeFirst()
+                                }
+                            }
+                        }
+                    }
+                }
+            } finally {
+                isLiveFrameRunning.set(false)
+            }
+        }
+    }
+
+    private fun consumeLiveSnapshots(): List<ParsedMeasurementResult> =
+        synchronized(liveBufferLock) {
+            val copy = livePreReadBuffer.toList()
+            livePreReadBuffer.clear()
+            copy
+        }
 
     fun completeOnboarding(memberName: String, elderMode: Boolean) {
         viewModelScope.launch {
@@ -103,15 +168,19 @@ class HealthViewModel(
         bitmap: Bitmap,
         type: MeasurementType,
         cropToGuideBox: Boolean,
+        previewAspectRatio: Float? = null,
         onComplete: () -> Unit
     ) {
         viewModelScope.launch {
             _isAnalyzingPhoto.value = true
+            val snapshots = consumeLiveSnapshots()
             try {
                 val parsed = ocrEngine.recognizeFromBitmap(
                     bitmap = bitmap,
                     type = type,
-                    cropToGuideBox = cropToGuideBox
+                    cropToGuideBox = cropToGuideBox,
+                    previewAspectRatio = previewAspectRatio,
+                    liveConsensusSnapshots = snapshots
                 )
                 _pendingOcrResult.value = parsed
                 onComplete()
@@ -144,7 +213,9 @@ class HealthViewModel(
                 val parsed = ocrEngine.recognizeFromBitmap(
                     bitmap = bitmap,
                     type = type,
-                    cropToGuideBox = false
+                    cropToGuideBox = false,
+                    previewAspectRatio = null,
+                    liveConsensusSnapshots = emptyList()
                 )
                 _pendingOcrResult.value = parsed
                 onComplete()
@@ -246,5 +317,10 @@ class HealthViewModel(
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return HealthViewModel(repository, ocrEngine) as T
         }
+    }
+
+    companion object {
+        private const val LIVE_THROTTLE_MS = 550L
+        private const val MAX_LIVE_SNAPSHOTS = 3
     }
 }
