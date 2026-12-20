@@ -144,4 +144,29 @@
     <string name="about_delete_dialog_body">Bu işlem geri alınamaz. Cihazınızdaki tüm ölçümler, aile çemberi eşleştirmesi ve ayarlar silinerek başlangıç ekranına dönülecektir.</string>
     <string name="about_delete_confirm">Kalıcı Olarak Sil</string>
     <string name="about_cancel">Vazgeç</string>
+
+    <!-- Multi-Group Family Circles -->
+    <string name="circle_my_groups">Aile Gruplarım</string>
+    <string name="circle_active_badge">Aktif</string>
+    <string name="circle_add_or_join_title">Yeni Grup Ekle veya Katıl</string>
+    <string name="circle_leave_confirm_title">Gruptan Ayrıl?</string>
+    <string name="circle_leave_confirm_body">\"%1$s\" grubundan ayrılmak istiyor musunuz? Kendi ölçümleriniz telefonunuzda korunur.</string>
+    <string name="home_all_groups">Tüm Gruplar</string>
+    <string name="home_extra_groups_suffix" tools:ignore="PluralsCandidate">+%1$d grup</string>
+    <string name="confirm_share_groups_title">Paylaşılacak Aile Grupları</string>
+
+    <!-- In-App Self-Update -->
+    <string name="update_available_title">Yeni Güncelleme Mevcut (%1$s)</string>
+    <string name="update_data_safe_note">Ölçümleriniz ve aile gruplarınız korunur, hiçbir veriniz silinmez.</string>
+    <string name="update_now_button">Şimdi Güncelle</string>
+    <string name="update_later_button">Sonra</string>
+    <string name="update_downloading">İndiriliyor… %%%1$d</string>
+    <string name="update_grant_install_perm">Kurulum İznini Aç</string>
+    <string name="update_grant_install_desc">Güncellemeyi kurmak için bir kez \"Bu kaynaktan izin ver\" seçeneğini açıp geri dönün.</string>
+    <string name="update_install_ready">Kurulumu Başlat</string>
+    <string name="about_update_section_title">Uygulama Güncelleme</string>
+    <string name="about_check_updates">Güncellemeleri Kontrol Et</string>
+    <string name="about_checking_updates">Kontrol ediliyor…</string>
+    <string name="about_up_to_date">Uygulamanız güncel (%1$s)</string>
+    <string name="update_open_github_fallback">GitHub\'dan İndir</string>
 </resources>

@@ -23,10 +23,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bloodtype
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.History
@@ -34,6 +36,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -43,6 +46,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -86,9 +90,18 @@ import io.github.pringless01.ailesaglik.ui.theme.SeverityLowBg
 import io.github.pringless01.ailesaglik.ui.theme.SeverityLowFg
 import io.github.pringless01.ailesaglik.ui.theme.SeverityNormalBg
 import io.github.pringless01.ailesaglik.ui.theme.SeverityNormalFg
+import io.github.pringless01.ailesaglik.update.ReleaseUpdateInfo
+import io.github.pringless01.ailesaglik.update.UpdateUiState
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private fun MeasurementEntity.crossPostKey(): String =
+    "$authorPubKey|$timestampMillis|$type|$systolic|$diastolic|$glucoseMgDl"
+
+private fun deduplicateCrossPosted(items: List<MeasurementEntity>): List<MeasurementEntity> =
+    items.distinctBy { it.crossPostKey() }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -100,11 +113,14 @@ fun HomeScreen(
     onOpenAbout: () -> Unit = {}
 ) {
     val profile by viewModel.userProfile.collectAsStateWithLifecycle()
+    val allCircles by viewModel.allCircles.collectAsStateWithLifecycle()
     val circle by viewModel.activeCircle.collectAsStateWithLifecycle()
     val measurements by viewModel.measurements.collectAsStateWithLifecycle()
     val relayStatus by viewModel.relayPoolStatus.collectAsStateWithLifecycle()
     val selectedFilter by viewModel.selectedMemberFilter.collectAsStateWithLifecycle()
+    val selectedCircleId by viewModel.selectedDashboardCircleId.collectAsStateWithLifecycle()
     val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateUiState.collectAsStateWithLifecycle()
     val feedback by viewModel.feedbackMessage.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -116,6 +132,18 @@ fun HomeScreen(
     }
 
     val elderMode = profile?.elderModeEnabled ?: true
+    val dismissedTag = profile?.dismissedUpdateTag.orEmpty()
+    val visibleUpdateState = when (val s = updateState) {
+        is UpdateUiState.Available -> if (s.info.tagName == dismissedTag) UpdateUiState.Idle else s
+        is UpdateUiState.Downloading,
+        is UpdateUiState.NeedsInstallPermission,
+        is UpdateUiState.ReadyToInstall -> s
+        else -> UpdateUiState.Idle
+    }
+
+    val dedupedLatest = remember(measurements) {
+        deduplicateCrossPosted(measurements).firstOrNull()
+    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -138,7 +166,7 @@ fun HomeScreen(
                     }
                 },
                 actions = {
-                    if (circle != null) {
+                    if (allCircles.isNotEmpty()) {
                         IconButton(onClick = { viewModel.syncNow() }, enabled = !isSyncing) {
                             if (isSyncing) {
                                 CircularProgressIndicator(
@@ -173,8 +201,14 @@ fun HomeScreen(
             ElderHomeContent(
                 modifier = Modifier.padding(padding),
                 circle = circle,
+                allCircles = allCircles,
                 relayStatus = relayStatus,
-                latestMeasurement = measurements.firstOrNull(),
+                latestMeasurement = dedupedLatest,
+                updateState = visibleUpdateState,
+                onStartUpdate = { viewModel.startUpdateDownload(it) },
+                onInstallUpdate = { info, apk -> viewModel.installDownloadedUpdate(info, apk) },
+                onOpenInstallPermission = { viewModel.openInstallPermissionSettings() },
+                onDismissUpdate = { viewModel.dismissUpdateBanner(it) },
                 onMeasureBloodPressure = onMeasureBloodPressure,
                 onMeasureGlucose = onMeasureGlucose,
                 onOpenHistory = { viewModel.setElderMode(false) },
@@ -184,16 +218,178 @@ fun HomeScreen(
             FamilyDashboardContent(
                 modifier = Modifier.padding(padding),
                 circle = circle,
+                allCircles = allCircles,
+                selectedCircleId = selectedCircleId,
+                onSelectCircleFilter = viewModel::selectDashboardGroupFilter,
                 relayStatus = relayStatus,
                 measurements = measurements,
                 selectedFilter = selectedFilter,
                 onSelectFilter = viewModel::selectMemberFilter,
+                updateState = visibleUpdateState,
+                onStartUpdate = { viewModel.startUpdateDownload(it) },
+                onInstallUpdate = { info, apk -> viewModel.installDownloadedUpdate(info, apk) },
+                onOpenInstallPermission = { viewModel.openInstallPermissionSettings() },
+                onDismissUpdate = { viewModel.dismissUpdateBanner(it) },
                 onMeasureBloodPressure = onMeasureBloodPressure,
                 onMeasureGlucose = onMeasureGlucose,
                 onOpenFamilyCircle = onOpenFamilyCircle,
                 onDeleteMeasurement = viewModel::deleteMeasurement
             )
         }
+    }
+}
+
+@Composable
+internal fun UpdateBannerCard(
+    updateState: UpdateUiState,
+    onStartUpdate: (ReleaseUpdateInfo) -> Unit,
+    onInstallUpdate: (ReleaseUpdateInfo, File) -> Unit,
+    onOpenInstallPermission: () -> Unit,
+    onDismiss: (String) -> Unit
+) {
+    when (updateState) {
+        is UpdateUiState.Available -> {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.SystemUpdate,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = stringResource(R.string.update_available_title, updateState.info.versionLabel),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.update_data_safe_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = { onStartUpdate(updateState.info) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = Color.White
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.update_now_button), fontWeight = FontWeight.Bold)
+                        }
+                        TextButton(onClick = { onDismiss(updateState.info.tagName) }) {
+                            Text(stringResource(R.string.update_later_button))
+                        }
+                    }
+                }
+            }
+        }
+        is UpdateUiState.Downloading -> {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.update_downloading, updateState.progressPercent),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    LinearProgressIndicator(
+                        progress = { updateState.progressPercent.coerceIn(0, 100) / 100f },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+        is UpdateUiState.NeedsInstallPermission -> {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = SeverityElevatedBg),
+                border = BorderStroke(1.dp, SeverityElevatedFg.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.update_grant_install_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SeverityElevatedFg,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Button(
+                        onClick = onOpenInstallPermission,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.update_grant_install_perm), fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        is UpdateUiState.ReadyToInstall -> {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = SeverityNormalBg),
+                border = BorderStroke(1.dp, SeverityNormalFg.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.update_data_safe_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SeverityNormalFg,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Button(
+                        onClick = { onInstallUpdate(updateState.info, updateState.apkFile) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = SeverityNormalFg,
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.update_install_ready), fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        else -> Unit
     }
 }
 
@@ -206,7 +402,13 @@ internal fun ElderHomeContent(
     onMeasureBloodPressure: () -> Unit,
     onMeasureGlucose: () -> Unit,
     onOpenHistory: () -> Unit,
-    onOpenFamilyCircle: () -> Unit
+    onOpenFamilyCircle: () -> Unit,
+    allCircles: List<FamilyCircleEntity> = listOfNotNull(circle),
+    updateState: UpdateUiState = UpdateUiState.Idle,
+    onStartUpdate: (ReleaseUpdateInfo) -> Unit = {},
+    onInstallUpdate: (ReleaseUpdateInfo, File) -> Unit = { _, _ -> },
+    onOpenInstallPermission: () -> Unit = {},
+    onDismissUpdate: (String) -> Unit = {}
 ) {
     Column(
         modifier = modifier
@@ -215,8 +417,17 @@ internal fun ElderHomeContent(
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        UpdateBannerCard(
+            updateState = updateState,
+            onStartUpdate = onStartUpdate,
+            onInstallUpdate = onInstallUpdate,
+            onOpenInstallPermission = onOpenInstallPermission,
+            onDismiss = onDismissUpdate
+        )
+
         CircleStatusBanner(
             circle = circle,
+            totalCircleCount = allCircles.size,
             relayStatus = relayStatus,
             onClick = onOpenFamilyCircle
         )
@@ -355,14 +566,32 @@ internal fun FamilyDashboardContent(
     onMeasureBloodPressure: () -> Unit,
     onMeasureGlucose: () -> Unit,
     onOpenFamilyCircle: () -> Unit,
-    onDeleteMeasurement: (String) -> Unit
+    onDeleteMeasurement: (String) -> Unit,
+    allCircles: List<FamilyCircleEntity> = listOfNotNull(circle),
+    selectedCircleId: String? = null,
+    onSelectCircleFilter: (String?) -> Unit = {},
+    updateState: UpdateUiState = UpdateUiState.Idle,
+    onStartUpdate: (ReleaseUpdateInfo) -> Unit = {},
+    onInstallUpdate: (ReleaseUpdateInfo, File) -> Unit = { _, _ -> },
+    onOpenInstallPermission: () -> Unit = {},
+    onDismissUpdate: (String) -> Unit = {}
 ) {
-    val members = remember(measurements) {
-        measurements.map { it.authorName }.distinct().sorted()
+    val circleNamesById = remember(allCircles) {
+        allCircles.associate { it.circleId to it.circleName }
     }
-    val filtered = remember(measurements, selectedFilter) {
-        if (selectedFilter == null) measurements
-        else measurements.filter { it.authorName == selectedFilter }
+    val groupFiltered = remember(measurements, selectedCircleId) {
+        if (selectedCircleId == null) {
+            deduplicateCrossPosted(measurements)
+        } else {
+            measurements.filter { it.circleId == selectedCircleId }
+        }
+    }
+    val members = remember(groupFiltered) {
+        groupFiltered.map { it.authorName }.distinct().sorted()
+    }
+    val filtered = remember(groupFiltered, selectedFilter) {
+        if (selectedFilter == null) groupFiltered
+        else groupFiltered.filter { it.authorName == selectedFilter }
     }
 
     Column(
@@ -372,8 +601,17 @@ internal fun FamilyDashboardContent(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            UpdateBannerCard(
+                updateState = updateState,
+                onStartUpdate = onStartUpdate,
+                onInstallUpdate = onInstallUpdate,
+                onOpenInstallPermission = onOpenInstallPermission,
+                onDismiss = onDismissUpdate
+            )
+
             CircleStatusBanner(
                 circle = circle,
+                totalCircleCount = allCircles.size,
                 relayStatus = relayStatus,
                 onClick = onOpenFamilyCircle
             )
@@ -411,6 +649,38 @@ internal fun FamilyDashboardContent(
                     Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.label_blood_glucose), fontWeight = FontWeight.Bold)
+                }
+            }
+
+            // WhatsApp-style multi-group filter bar
+            if (allCircles.size > 1) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item {
+                        FilterChip(
+                            selected = selectedCircleId == null,
+                            onClick = { onSelectCircleFilter(null) },
+                            label = { Text(stringResource(R.string.home_all_groups), fontWeight = FontWeight.SemiBold) }
+                        )
+                    }
+                    items(allCircles, key = { it.circleId }) { grp ->
+                        FilterChip(
+                            selected = selectedCircleId == grp.circleId,
+                            onClick = { onSelectCircleFilter(grp.circleId) },
+                            leadingIcon = {
+                                Icon(Icons.Default.Groups, contentDescription = null, modifier = Modifier.size(16.dp))
+                            },
+                            label = { Text(grp.circleName, fontWeight = FontWeight.SemiBold) }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = false,
+                            onClick = onOpenFamilyCircle,
+                            label = {
+                                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.circle_add_or_join_title), modifier = Modifier.size(18.dp))
+                            }
+                        )
+                    }
                 }
             }
 
@@ -454,8 +724,14 @@ internal fun FamilyDashboardContent(
                 modifier = Modifier.fillMaxSize()
             ) {
                 items(filtered, key = { it.id }) { item ->
+                    val groupLabel = if (allCircles.size > 1 && selectedCircleId == null) {
+                        circleNamesById[item.circleId]
+                    } else {
+                        null
+                    }
                     MeasurementCard(
                         measurement = item,
+                        groupLabel = groupLabel,
                         onDelete = { onDeleteMeasurement(item.id) }
                     )
                 }
@@ -467,6 +743,7 @@ internal fun FamilyDashboardContent(
 @Composable
 private fun CircleStatusBanner(
     circle: FamilyCircleEntity?,
+    totalCircleCount: Int,
     relayStatus: RelayPoolStatus,
     onClick: () -> Unit
 ) {
@@ -495,11 +772,30 @@ private fun CircleStatusBanner(
                     .background(dotColor)
             )
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = circle?.circleName ?: stringResource(R.string.home_family_circle),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = circle?.circleName ?: stringResource(R.string.home_family_circle),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (totalCircleCount > 1) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.home_extra_groups_suffix, totalCircleCount - 1),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
                 Text(
                     text = if (circle == null) {
                         stringResource(R.string.circle_not_joined)
@@ -522,7 +818,8 @@ private fun CircleStatusBanner(
 @Composable
 fun MeasurementCard(
     measurement: MeasurementEntity,
-    onDelete: (() -> Unit)?
+    onDelete: (() -> Unit)?,
+    groupLabel: String? = null
 ) {
     val severity = measurement.severity()
     val (badgeBg, badgeFg, badgeLabel) = when (severity) {
@@ -553,7 +850,8 @@ fun MeasurementCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Icon(
                         imageVector = if (measurement.type == MeasurementType.BLOOD_PRESSURE) {
@@ -570,6 +868,20 @@ fun MeasurementCard(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
+                    if (!groupLabel.isNullOrBlank()) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = groupLabel,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                 }
                 Surface(
                     color = badgeBg,

@@ -64,7 +64,7 @@ class NostrRelayPool(
     private var currentRelays: List<String> = emptyList()
 
     @Volatile
-    private var currentTopicTag: String? = null
+    private var currentTopicTags: List<String> = emptyList()
 
     @Volatile
     private var currentSinceEpochSec: Long? = null
@@ -82,18 +82,29 @@ class NostrRelayPool(
         relays: List<String>,
         topicTag: String,
         sinceEpochSec: Long? = null
+    ) = connectAndSubscribe(relays, listOf(topicTag), sinceEpochSec)
+
+    fun connectAndSubscribe(
+        relays: List<String>,
+        topicTags: List<String>,
+        sinceEpochSec: Long? = null
     ) {
         val normalized = relays.distinct()
+        val normalizedTopics = topicTags.map { it.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
+        if (normalized.isEmpty() || normalizedTopics.isEmpty()) {
+            disconnect()
+            return
+        }
         val sameConfig = isActiveSession &&
             currentRelays == normalized &&
-            currentTopicTag == topicTag &&
+            currentTopicTags == normalizedTopics &&
             activeSockets.isNotEmpty()
         if (sameConfig) return
 
         disconnect()
         isActiveSession = true
         currentRelays = normalized
-        currentTopicTag = topicTag
+        currentTopicTags = normalizedTopics
         currentSinceEpochSec = sinceEpochSec
         eoseReceivedRelays.clear()
 
@@ -106,7 +117,7 @@ class NostrRelayPool(
 
     fun disconnect() {
         isActiveSession = false
-        currentTopicTag = null
+        currentTopicTags = emptyList()
         reconnectJobs.values.forEach { it.cancel() }
         reconnectJobs.clear()
         activeSockets.values.forEach { socket ->
@@ -203,10 +214,18 @@ class NostrRelayPool(
         topicTag: String,
         sinceEpochSec: Long?,
         timeoutMs: Long = 7_000L
+    ): List<NostrEvent> = fetchOnce(relays, listOf(topicTag), sinceEpochSec, timeoutMs)
+
+    suspend fun fetchOnce(
+        relays: List<String>,
+        topicTags: List<String>,
+        sinceEpochSec: Long?,
+        timeoutMs: Long = 7_000L
     ): List<NostrEvent> {
-        if (relays.isEmpty()) return emptyList()
+        val cleanTopics = topicTags.map { it.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
+        if (relays.isEmpty() || cleanTopics.isEmpty()) return emptyList()
         val subId = "sync-${System.currentTimeMillis()}"
-        val reqMsg = NostrProtocol.buildSubscribeMessage(subId, topicTag, sinceEpochSec)
+        val reqMsg = NostrProtocol.buildSubscribeMessage(subId, cleanTopics, sinceEpochSec)
         val collected = ConcurrentHashMap<String, NostrEvent>()
         val eoseCount = java.util.concurrent.atomic.AtomicInteger(0)
         val done = CompletableDeferred<Unit>()
@@ -272,10 +291,14 @@ class NostrRelayPool(
                     relayStates[url] = RelayState.CONNECTED
                     publishStatus()
 
-                    val topic = currentTopicTag ?: return
+                    val topics = currentTopicTags
+                    if (topics.isEmpty()) return
+                    val subHash = CircleCrypto.sha256(
+                        topics.joinToString(",").toByteArray(Charsets.UTF_8)
+                    ).toHexString().take(16)
                     val req = NostrProtocol.buildSubscribeMessage(
-                        subscriptionId = "live-$topic",
-                        topicTag = topic,
+                        subscriptionId = "live-$subHash",
+                        topicTags = topics,
                         sinceEpochSec = currentSinceEpochSec
                     )
                     webSocket.send(req)

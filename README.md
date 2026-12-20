@@ -102,7 +102,7 @@ Katkı rehberi için [CONTRIBUTING.md](CONTRIBUTING.md) dosyasına göz atabilir
 
 - **Gizlilik Politikası / Privacy Policy:** [PRIVACY_POLICY.md](PRIVACY_POLICY.md)
 - **Google Play Yayın Rehberi & Mağaza Metinleri:** [store-listing/PLAY_STORE_LISTING.md](store-listing/PLAY_STORE_LISTING.md)
-- **Sürüm / Release:** `v0.21.0` (`io.github.pringless01.ailesaglik`, imzalı R8 APK & AAB)
+- **Sürüm / Release:** `v0.22.0` (`io.github.pringless01.ailesaglik`, imzalı R8 APK & AAB, uygulama içi güncelleme & çoklu grup desteği)
 - **Lisans / License:** Bu proje [MIT Lisansı](LICENSE) ile lisanslanmıştır (`Copyright © 2026 Musa Su`).
 
 > **Tıbbi Uyarı / Medical Disclaimer:** Bu uygulama yalnızca kişisel/aile içi ölçüm kaydı ve takibi içindir; tıbbi tanı veya tedavi yerine geçmez.

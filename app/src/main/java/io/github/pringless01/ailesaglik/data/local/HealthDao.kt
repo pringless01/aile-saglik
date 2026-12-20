@@ -43,7 +43,16 @@ interface HealthDao {
     @Query("DELETE FROM measurements")
     suspend fun clearAllMeasurements()
 
-    // Family Circles
+    // Family Circles (multi-group support)
+    @Query("SELECT * FROM family_circles ORDER BY createdAtMillis ASC")
+    fun observeAllCircles(): Flow<List<FamilyCircleEntity>>
+
+    @Query("SELECT * FROM family_circles ORDER BY createdAtMillis ASC")
+    suspend fun getAllCircles(): List<FamilyCircleEntity>
+
+    @Query("SELECT * FROM family_circles WHERE circleId = :circleId LIMIT 1")
+    suspend fun getCircleById(circleId: String): FamilyCircleEntity?
+
     @Query("SELECT * FROM family_circles ORDER BY createdAtMillis DESC LIMIT 1")
     fun observeActiveCircle(): Flow<FamilyCircleEntity?>
 
@@ -52,6 +61,15 @@ interface HealthDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertCircle(circle: FamilyCircleEntity)
+
+    @Query("DELETE FROM family_circles WHERE circleId = :circleId")
+    suspend fun deleteCircleById(circleId: String)
+
+    @Query("DELETE FROM measurements WHERE circleId = :circleId AND authorPubKey != :myPubKey")
+    suspend fun deleteForeignMeasurementsForCircle(circleId: String, myPubKey: String)
+
+    @Query("UPDATE measurements SET circleId = '' WHERE circleId = :circleId AND authorPubKey = :myPubKey")
+    suspend fun detachOwnMeasurementsFromCircle(circleId: String, myPubKey: String)
 
     @Query("DELETE FROM family_circles")
     suspend fun clearCircles()

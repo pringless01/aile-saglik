@@ -128,10 +128,23 @@ object NostrProtocol {
         topicTag: String,
         sinceEpochSec: Long? = null,
         limit: Int = 200
+    ): String = buildSubscribeMessage(
+        subscriptionId = subscriptionId,
+        topicTags = listOf(topicTag),
+        sinceEpochSec = sinceEpochSec,
+        limit = limit
+    )
+
+    fun buildSubscribeMessage(
+        subscriptionId: String,
+        topicTags: List<String>,
+        sinceEpochSec: Long? = null,
+        limit: Int = 300
     ): String {
+        val cleanTopics = topicTags.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         val filter = buildJsonObject {
             put("kinds", buildJsonArray { add(JsonPrimitive(KIND_APP_DATA)) })
-            put("#t", buildJsonArray { add(JsonPrimitive(topicTag)) })
+            put("#t", buildJsonArray { cleanTopics.forEach { add(JsonPrimitive(it)) } })
             if (sinceEpochSec != null && sinceEpochSec > 0L) {
                 put("since", sinceEpochSec)
             }

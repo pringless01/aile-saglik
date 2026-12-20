@@ -20,19 +20,23 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MedicalInformation
 import androidx.compose.material.icons.filled.PrivacyTip
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -59,7 +63,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.pringless01.ailesaglik.R
+import io.github.pringless01.ailesaglik.update.ReleaseUpdateInfo
+import io.github.pringless01.ailesaglik.update.UpdateUiState
 import kotlinx.coroutines.launch
+import java.io.File
 
 const val PRIVACY_POLICY_URL =
     "https://github.com/pringless01/aile-saglik/blob/main/PRIVACY_POLICY.md"
@@ -93,7 +100,12 @@ fun AboutLegalScreen(
     versionName: String,
     applicationId: String,
     onBack: () -> Unit,
-    onDeleteAllData: (() -> Unit)? = null
+    onDeleteAllData: (() -> Unit)? = null,
+    updateState: UpdateUiState = UpdateUiState.Idle,
+    onCheckUpdates: (() -> Unit)? = null,
+    onStartUpdateDownload: (ReleaseUpdateInfo) -> Unit = {},
+    onInstallUpdate: (ReleaseUpdateInfo, File) -> Unit = { _, _ -> },
+    onOpenInstallPermission: () -> Unit = {}
 ) {
     val uriHandler = LocalUriHandler.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -223,6 +235,144 @@ fun AboutLegalScreen(
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 18.dp)
                 )
+            }
+
+            // App Self-Update Card (GitHub Releases)
+            if (onCheckUpdates != null) {
+                InfoSectionCard(
+                    icon = Icons.Default.SystemUpdate,
+                    title = stringResource(R.string.about_update_section_title),
+                    body = stringResource(R.string.update_data_safe_note)
+                ) {
+                    when (updateState) {
+                        UpdateUiState.Idle -> {
+                            OutlinedButton(
+                                onClick = onCheckUpdates,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.about_check_updates))
+                            }
+                        }
+                        UpdateUiState.Checking -> {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Text(stringResource(R.string.about_checking_updates))
+                            }
+                        }
+                        is UpdateUiState.UpToDate -> {
+                            Text(
+                                text = stringResource(R.string.about_up_to_date, updateState.currentVersion),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            OutlinedButton(
+                                onClick = onCheckUpdates,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(stringResource(R.string.about_check_updates))
+                            }
+                        }
+                        is UpdateUiState.Available -> {
+                            Text(
+                                text = stringResource(R.string.update_available_title, updateState.info.versionLabel),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (updateState.info.notes.isNotBlank()) {
+                                Text(
+                                    text = updateState.info.notes.take(400),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Button(
+                                onClick = { onStartUpdateDownload(updateState.info) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.update_now_button), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        is UpdateUiState.Downloading -> {
+                            Text(
+                                text = stringResource(R.string.update_downloading, updateState.progressPercent),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            LinearProgressIndicator(
+                                progress = { updateState.progressPercent.coerceIn(0, 100) / 100f },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        is UpdateUiState.NeedsInstallPermission -> {
+                            Text(
+                                text = stringResource(R.string.update_grant_install_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(
+                                onClick = onOpenInstallPermission,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(stringResource(R.string.update_grant_install_perm), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        is UpdateUiState.ReadyToInstall -> {
+                            Button(
+                                onClick = { onInstallUpdate(updateState.info, updateState.apkFile) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(stringResource(R.string.update_install_ready), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        is UpdateUiState.Error -> {
+                            Text(
+                                text = updateState.message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = onCheckUpdates,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(stringResource(R.string.about_check_updates))
+                                }
+                                if (updateState.fallbackUrl != null) {
+                                    OutlinedButton(
+                                        onClick = { openExternalUrl(updateState.fallbackUrl) },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(stringResource(R.string.update_open_github_fallback))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // Medical Disclaimer Card

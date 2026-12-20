@@ -61,13 +61,17 @@ class HealthNotificationHelper(private val context: Context) {
             .build()
     }
 
-    fun showMeasurementNotification(measurement: MeasurementEntity) {
+    fun showMeasurementNotification(
+        measurement: MeasurementEntity,
+        circleName: String? = null
+    ) {
         if (!canPostNotifications()) return
         ensureChannels()
 
         val isCritical = measurement.isCritical()
         val channelId = if (isCritical) CHANNEL_CRITICAL else CHANNEL_UPDATES
-        val prefix = if (isCritical) context.getString(R.string.notif_critical_prefix) else ""
+        val groupPrefix = if (!circleName.isNullOrBlank()) "[$circleName] " else ""
+        val prefix = groupPrefix + if (isCritical) context.getString(R.string.notif_critical_prefix) else ""
 
         val (title, body) = when (measurement.type) {
             MeasurementType.BLOOD_PRESSURE -> {

@@ -28,6 +28,8 @@ import io.github.pringless01.ailesaglik.ui.capture.ConfirmMeasurementContent
 import io.github.pringless01.ailesaglik.ui.home.ElderHomeContent
 import io.github.pringless01.ailesaglik.ui.home.FamilyDashboardContent
 import io.github.pringless01.ailesaglik.ui.theme.MyApplicationTheme
+import io.github.pringless01.ailesaglik.update.ReleaseUpdateInfo
+import io.github.pringless01.ailesaglik.update.UpdateUiState
 
 private val sampleCircle = FamilyCircleEntity(
     circleId = "abcdef1234567890abcdef1234567890",
@@ -226,7 +228,7 @@ fun ConfirmAbsurdWarningPreview() {
 fun AboutLegalPreview() {
     MyApplicationTheme(darkTheme = false) {
         AboutLegalScreen(
-            versionName = "0.21.0",
+            versionName = "0.22.0",
             applicationId = "io.github.pringless01.ailesaglik",
             onBack = {},
             onDeleteAllData = {}
@@ -267,6 +269,47 @@ fun CaptureAutoLockPreview() {
                 onTakePhoto = {},
                 onPickGallery = {},
                 onManualEntry = {}
+            )
+        }
+    }
+}
+
+@Preview(name = "Family Dashboard - Multi-Group & Update", widthDp = 380, heightDp = 820)
+@Composable
+fun FamilyDashboardMultiGroupUpdatePreview() {
+    val secondCircle = FamilyCircleEntity(
+        circleId = "1234567890abcdef1234567890abcdef",
+        circleName = "Anneannemler",
+        sharedKeyBase64 = "preview-placeholder-2",
+        relaysCsv = FamilyCircleEntity.DEFAULT_NOSTR_RELAYS.joinToString(","),
+        createdAtMillis = 1_750_000_100_000L
+    )
+    MyApplicationTheme(darkTheme = false) {
+        Surface {
+            FamilyDashboardContent(
+                modifier = Modifier,
+                circle = sampleCircle,
+                allCircles = listOf(sampleCircle, secondCircle),
+                selectedCircleId = null,
+                relayStatus = sampleRelayStatus,
+                measurements = sampleMeasurements,
+                selectedFilter = null,
+                onSelectFilter = {},
+                updateState = UpdateUiState.Available(
+                    ReleaseUpdateInfo(
+                        tagName = "v0.23.0",
+                        versionLabel = "0.23.0",
+                        title = "Aile Sağlık v0.23.0",
+                        notes = "PDF rapor ve sesli okuma eklendi.",
+                        apkDownloadUrl = "https://github.com/pringless01/aile-saglik/releases/download/v0.23.0/app.apk",
+                        apkSizeBytes = 72_000_000L,
+                        htmlUrl = "https://github.com/pringless01/aile-saglik/releases/tag/v0.23.0"
+                    )
+                ),
+                onMeasureBloodPressure = {},
+                onMeasureGlucose = {},
+                onOpenFamilyCircle = {},
+                onDeleteMeasurement = {}
             )
         }
     }

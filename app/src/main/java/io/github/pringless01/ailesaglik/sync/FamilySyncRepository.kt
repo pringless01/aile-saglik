@@ -18,6 +18,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import java.util.UUID
@@ -39,7 +40,10 @@ class FamilySyncRepository(
     }
 
     val userProfile: Flow<UserProfile> = prefs.userProfile
-    val activeCircle: Flow<FamilyCircleEntity?> = healthDao.observeActiveCircle()
+    val allCircles: Flow<List<FamilyCircleEntity>> = healthDao.observeAllCircles()
+    val activeCircle: Flow<FamilyCircleEntity?> = combine(allCircles, prefs.userProfile) { circles, profile ->
+        circles.firstOrNull { it.circleId == profile.activeCircleId } ?: circles.lastOrNull()
+    }
     val allMeasurements: Flow<List<MeasurementEntity>> = healthDao.observeAllMeasurements()
     val relayPoolStatus: StateFlow<RelayPoolStatus> = relayPool.poolStatus
 
@@ -60,10 +64,24 @@ class FamilySyncRepository(
         prefs.setAutoCaptureEnabled(enabled)
     }
 
+    suspend fun setLastUpdateCheckEpochMs(epochMs: Long) {
+        prefs.setLastUpdateCheckEpochMs(epochMs)
+    }
+
+    suspend fun setDismissedUpdateTag(tag: String) {
+        prefs.setDismissedUpdateTag(tag)
+    }
+
+    suspend fun selectActiveCircle(circleId: String) {
+        if (healthDao.getCircleById(circleId) != null) {
+            prefs.setActiveCircleId(circleId)
+        }
+    }
+
     suspend fun setLiveSyncEnabled(enabled: Boolean) {
         prefs.setLiveSyncEnabled(enabled)
-        val circle = healthDao.getActiveCircle()
-        if (enabled && circle != null) {
+        val hasCircles = healthDao.getAllCircles().isNotEmpty()
+        if (enabled && hasCircles) {
             FamilySyncService.start(context)
         } else {
             FamilySyncService.stop(context)
@@ -77,40 +95,79 @@ class FamilySyncRepository(
         pulse: Int? = null,
         glucoseMgDl: Int? = null,
         glucoseContext: GlucoseContext? = null,
-        note: String? = null
+        note: String? = null,
+        targetCircleIds: List<String>? = null
     ): MeasurementEntity {
         val (_, pubKey) = ensureIdentity()
         val profile = prefs.getProfileSnapshot()
-        val circle = healthDao.getActiveCircle()
+        val circles = healthDao.getAllCircles()
         val authorName = profile.memberName.ifBlank { "Üye" }
+        val nowMillis = System.currentTimeMillis()
+        val cleanNote = note?.trim()?.takeIf { it.isNotEmpty() }
 
-        val entity = MeasurementEntity(
-            id = UUID.randomUUID().toString(),
-            circleId = circle?.circleId.orEmpty(),
-            authorPubKey = pubKey,
-            authorName = authorName,
-            type = type,
-            systolic = systolic,
-            diastolic = diastolic,
-            pulse = pulse,
-            glucoseMgDl = glucoseMgDl,
-            glucoseContext = glucoseContext,
-            timestampMillis = System.currentTimeMillis(),
-            note = note?.trim()?.takeIf { it.isNotEmpty() },
-            syncStatus = if (circle != null) SyncStatus.PENDING else SyncStatus.PENDING
-        )
-
-        healthDao.upsertMeasurement(entity)
-
-        if (circle != null) {
-            scope.launch {
-                val pushed = pushSingleMeasurement(entity, circle)
-                if (!pushed) {
-                    SyncWorker.enqueueImmediateSync(context)
+        val selectedCircles = when {
+            circles.isEmpty() -> emptyList()
+            targetCircleIds != null -> {
+                val chosen = circles.filter { it.circleId in targetCircleIds }
+                if (circles.size > 1 && chosen.isNotEmpty()) {
+                    prefs.setPreferredShareCircleIds(chosen.map { it.circleId }.toSet())
                 }
+                chosen
+            }
+            else -> listOfNotNull(resolveCurrentActiveCircle(circles, profile))
+        }
+
+        if (selectedCircles.isEmpty()) {
+            val localOnly = MeasurementEntity(
+                id = UUID.randomUUID().toString(),
+                circleId = "",
+                authorPubKey = pubKey,
+                authorName = authorName,
+                type = type,
+                systolic = systolic,
+                diastolic = diastolic,
+                pulse = pulse,
+                glucoseMgDl = glucoseMgDl,
+                glucoseContext = glucoseContext,
+                timestampMillis = nowMillis,
+                note = cleanNote,
+                syncStatus = SyncStatus.PENDING
+            )
+            healthDao.upsertMeasurement(localOnly)
+            return localOnly
+        }
+
+        val createdPairs = selectedCircles.map { target ->
+            val entity = MeasurementEntity(
+                id = UUID.randomUUID().toString(),
+                circleId = target.circleId,
+                authorPubKey = pubKey,
+                authorName = authorName,
+                type = type,
+                systolic = systolic,
+                diastolic = diastolic,
+                pulse = pulse,
+                glucoseMgDl = glucoseMgDl,
+                glucoseContext = glucoseContext,
+                timestampMillis = nowMillis,
+                note = cleanNote,
+                syncStatus = SyncStatus.PENDING
+            )
+            healthDao.upsertMeasurement(entity)
+            entity to target
+        }
+
+        scope.launch {
+            var anyFailed = false
+            for ((entity, target) in createdPairs) {
+                val pushed = pushSingleMeasurement(entity, target)
+                if (!pushed) anyFailed = true
+            }
+            if (anyFailed) {
+                SyncWorker.enqueueImmediateSync(context)
             }
         }
-        return entity
+        return createdPairs.first().first
     }
 
     suspend fun deleteMeasurement(id: String) {
@@ -119,6 +176,7 @@ class FamilySyncRepository(
 
     suspend fun createFamilyCircle(circleName: String): FamilyCircleEntity {
         ensureIdentity()
+        val hadNoCircles = healthDao.getAllCircles().isEmpty()
         val circle = FamilyCircleEntity(
             circleId = CircleCrypto.generateCircleId(),
             circleName = circleName.trim().ifBlank { "Ailem" },
@@ -126,9 +184,11 @@ class FamilySyncRepository(
             relaysCsv = FamilyCircleEntity.DEFAULT_NOSTR_RELAYS.joinToString(","),
             createdAtMillis = System.currentTimeMillis()
         )
-        healthDao.clearCircles()
         healthDao.upsertCircle(circle)
-        healthDao.assignLocalMeasurementsToCircle(circle.circleId)
+        prefs.setActiveCircleId(circle.circleId)
+        if (hadNoCircles) {
+            healthDao.assignLocalMeasurementsToCircle(circle.circleId)
+        }
 
         startLiveSession()
         val profile = prefs.getProfileSnapshot()
@@ -136,7 +196,7 @@ class FamilySyncRepository(
             FamilySyncService.start(context)
         }
         SyncWorker.schedulePeriodicSync(context)
-        scope.launch { pushPendingMeasurements(circle) }
+        scope.launch { pushPendingMeasurements(healthDao.getAllCircles()) }
         return circle
     }
 
@@ -145,16 +205,20 @@ class FamilySyncRepository(
             ?: return Result.failure(IllegalArgumentException("Geçersiz Aile Çemberi QR kodu"))
 
         ensureIdentity()
+        val existing = healthDao.getCircleById(invite.circleId)
+        val hadNoCircles = healthDao.getAllCircles().isEmpty()
         val circle = FamilyCircleEntity(
             circleId = invite.circleId,
             circleName = invite.circleName,
             sharedKeyBase64 = secretProtector.protect(invite.sharedKeyBase64),
             relaysCsv = invite.relays.joinToString(","),
-            createdAtMillis = System.currentTimeMillis()
+            createdAtMillis = existing?.createdAtMillis ?: System.currentTimeMillis()
         )
-        healthDao.clearCircles()
         healthDao.upsertCircle(circle)
-        healthDao.assignLocalMeasurementsToCircle(circle.circleId)
+        prefs.setActiveCircleId(circle.circleId)
+        if (hadNoCircles) {
+            healthDao.assignLocalMeasurementsToCircle(circle.circleId)
+        }
 
         startLiveSession(pullFullHistory = true)
         val profile = prefs.getProfileSnapshot()
@@ -162,14 +226,38 @@ class FamilySyncRepository(
             FamilySyncService.start(context)
         }
         SyncWorker.schedulePeriodicSync(context)
-        scope.launch { pushPendingMeasurements(circle) }
+        scope.launch { pushPendingMeasurements(healthDao.getAllCircles()) }
         return Result.success(circle)
     }
 
-    suspend fun leaveFamilyCircle() {
-        stopLiveSession()
-        FamilySyncService.stop(context)
-        healthDao.clearCircles()
+    suspend fun leaveFamilyCircle(circleId: String? = null) {
+        val circles = healthDao.getAllCircles()
+        val profile = prefs.getProfileSnapshot()
+        val targetId = circleId ?: resolveCurrentActiveCircle(circles, profile)?.circleId ?: return
+        val (_, myPubKey) = ensureIdentity()
+
+        healthDao.deleteCircleById(targetId)
+        healthDao.deleteForeignMeasurementsForCircle(targetId, myPubKey)
+        healthDao.detachOwnMeasurementsFromCircle(targetId, myPubKey)
+
+        val remaining = healthDao.getAllCircles()
+        if (remaining.isEmpty()) {
+            stopLiveSession()
+            FamilySyncService.stop(context)
+            prefs.setActiveCircleId("")
+            prefs.setPreferredShareCircleIds(emptySet())
+        } else {
+            val nextActive = remaining.firstOrNull { it.circleId == profile.activeCircleId }
+                ?: remaining.last()
+            prefs.setActiveCircleId(nextActive.circleId)
+            val remainingIds = remaining.map { it.circleId }.toSet()
+            val cleanedPreferred = profile.preferredShareCircleIdsCsv
+                .split(",")
+                .filter { it in remainingIds }
+                .toSet()
+            prefs.setPreferredShareCircleIds(cleanedPreferred)
+            startLiveSession()
+        }
     }
 
     suspend fun deleteAllLocalData() {
@@ -192,22 +280,26 @@ class FamilySyncRepository(
         )
 
     suspend fun startLiveSession(pullFullHistory: Boolean = false) {
-        val circle = healthDao.getActiveCircle() ?: return
+        val circles = healthDao.getAllCircles()
+        if (circles.isEmpty()) {
+            stopLiveSession()
+            return
+        }
         ensureIdentity()
 
         val profile = prefs.getProfileSnapshot()
-        val topicTag = CircleCrypto.circleTopicTag(circle.circleId)
+        val relays = circles.flatMap { it.relayList() }.distinct().take(MAX_COMBINED_RELAYS)
+        val topicTags = circles.map { CircleCrypto.circleTopicTag(it.circleId) }.distinct()
         val sinceSec = if (pullFullHistory || profile.lastSyncEpochSec <= 0L) {
-            // Pull last 30 days on fresh join
             (System.currentTimeMillis() / 1000L) - (30L * 24L * 3600L)
         } else {
             (profile.lastSyncEpochSec - 120L).coerceAtLeast(0L)
         }
 
-        ensureIncomingCollector(circle)
+        ensureIncomingCollector()
         relayPool.connectAndSubscribe(
-            relays = circle.relayList(),
-            topicTag = topicTag,
+            relays = relays,
+            topicTags = topicTags,
             sinceEpochSec = sinceSec
         )
     }
@@ -219,13 +311,15 @@ class FamilySyncRepository(
     }
 
     suspend fun syncOnceNow(notifyNewIncoming: Boolean = true): Boolean {
-        val circle = healthDao.getActiveCircle() ?: return true
+        val circles = healthDao.getAllCircles()
+        if (circles.isEmpty()) return true
         val (_, myPubKey) = ensureIdentity()
         val profile = prefs.getProfileSnapshot()
 
-        pushPendingMeasurements(circle)
+        pushPendingMeasurements(circles)
 
-        val topicTag = CircleCrypto.circleTopicTag(circle.circleId)
+        val relays = circles.flatMap { it.relayList() }.distinct().take(MAX_COMBINED_RELAYS)
+        val topicTags = circles.map { CircleCrypto.circleTopicTag(it.circleId) }.distinct()
         val sinceSec = if (profile.lastSyncEpochSec > 0L) {
             (profile.lastSyncEpochSec - 120L).coerceAtLeast(0L)
         } else {
@@ -233,17 +327,17 @@ class FamilySyncRepository(
         }
 
         val events = relayPool.fetchOnce(
-            relays = circle.relayList(),
-            topicTag = topicTag,
+            relays = relays,
+            topicTags = topicTags,
             sinceEpochSec = sinceSec
         )
 
         var maxCreated = profile.lastSyncEpochSec
         for (event in events) {
             if (event.createdAt > maxCreated) maxCreated = event.createdAt
-            handleDecryptedEvent(
+            handleIncomingEvent(
                 event = event,
-                circle = circle,
+                circles = circles,
                 myPubKey = myPubKey,
                 shouldNotify = notifyNewIncoming && profile.lastSyncEpochSec > 0L
             )
@@ -257,19 +351,20 @@ class FamilySyncRepository(
         return true
     }
 
-    private fun ensureIncomingCollector(circle: FamilyCircleEntity) {
-        incomingCollectorJob?.cancel()
+    private fun ensureIncomingCollector() {
+        if (incomingCollectorJob?.isActive == true) return
         incomingCollectorJob = scope.launch {
             val (_, myPubKey) = ensureIdentity()
             relayPool.incomingEvents.collect { incoming ->
-                val currentCircle = healthDao.getActiveCircle() ?: circle
+                val circles = healthDao.getAllCircles()
+                if (circles.isEmpty()) return@collect
                 val profile = prefs.getProfileSnapshot()
                 val shouldNotify = incoming.isAfterEose ||
                     (profile.lastSyncEpochSec > 0L && incoming.event.createdAt > profile.lastSyncEpochSec)
 
-                handleDecryptedEvent(
+                handleIncomingEvent(
                     event = incoming.event,
-                    circle = currentCircle,
+                    circles = circles,
                     myPubKey = myPubKey,
                     shouldNotify = shouldNotify
                 )
@@ -278,60 +373,85 @@ class FamilySyncRepository(
         }
     }
 
-    private suspend fun handleDecryptedEvent(
+    private suspend fun handleIncomingEvent(
         event: NostrEvent,
-        circle: FamilyCircleEntity,
+        circles: List<FamilyCircleEntity>,
         myPubKey: String,
         shouldNotify: Boolean
     ) {
-        val rawKey = secretProtector.unprotect(circle.sharedKeyBase64)
-        if (rawKey.isBlank()) {
-            Log.w(TAG, "Cannot decrypt event ${event.id}: family key unavailable")
+        val eventTopics = event.tags
+            .filter { it.size >= 2 && it[0] == "t" }
+            .map { it[1] }
+            .toSet()
+
+        val candidateCircles = if (eventTopics.isNotEmpty()) {
+            circles.filter { CircleCrypto.circleTopicTag(it.circleId) in eventTopics }
+        } else {
+            circles
+        }
+        if (candidateCircles.isEmpty()) return
+
+        for (circle in candidateCircles) {
+            val rawKey = secretProtector.unprotect(circle.sharedKeyBase64)
+            if (rawKey.isBlank()) {
+                Log.w(TAG, "Cannot decrypt event ${event.id}: family key unavailable")
+                continue
+            }
+            val plainJson = runCatching {
+                CircleCrypto.decrypt(event.content, rawKey)
+            }.getOrNull() ?: continue
+
+            val payload = runCatching {
+                json.decodeFromString(SyncPayloadDto.serializer(), plainJson)
+            }.getOrNull() ?: continue
+
+            val entity = MeasurementEntity(
+                id = payload.id,
+                circleId = circle.circleId,
+                authorPubKey = event.pubkey,
+                authorName = payload.authorName,
+                type = payload.type,
+                systolic = payload.systolic,
+                diastolic = payload.diastolic,
+                pulse = payload.pulse,
+                glucoseMgDl = payload.glucoseMgDl,
+                glucoseContext = payload.glucoseContext,
+                timestampMillis = payload.timestampMillis,
+                note = payload.note,
+                syncStatus = SyncStatus.SYNCED,
+                nostrEventId = event.id
+            )
+
+            val rowId = healthDao.insertMeasurementIfAbsent(entity)
+            val isNewFromOtherMember = rowId != -1L && event.pubkey != myPubKey
+            if (isNewFromOtherMember && shouldNotify) {
+                notificationHelper.showMeasurementNotification(
+                    measurement = entity,
+                    circleName = if (circles.size > 1) circle.circleName else null
+                )
+            }
             return
         }
-        val plainJson = runCatching {
-            CircleCrypto.decrypt(event.content, rawKey)
-        }.onFailure {
-            Log.d(TAG, "Ignoring undecryptable event ${event.id}")
-        }.getOrNull() ?: return
-
-        val payload = runCatching {
-            json.decodeFromString(SyncPayloadDto.serializer(), plainJson)
-        }.getOrNull() ?: return
-
-        val entity = MeasurementEntity(
-            id = payload.id,
-            circleId = circle.circleId,
-            authorPubKey = event.pubkey,
-            authorName = payload.authorName,
-            type = payload.type,
-            systolic = payload.systolic,
-            diastolic = payload.diastolic,
-            pulse = payload.pulse,
-            glucoseMgDl = payload.glucoseMgDl,
-            glucoseContext = payload.glucoseContext,
-            timestampMillis = payload.timestampMillis,
-            note = payload.note,
-            syncStatus = SyncStatus.SYNCED,
-            nostrEventId = event.id
-        )
-
-        val rowId = healthDao.insertMeasurementIfAbsent(entity)
-        val isNewFromOtherMember = rowId != -1L && event.pubkey != myPubKey
-        if (isNewFromOtherMember && shouldNotify) {
-            notificationHelper.showMeasurementNotification(entity)
-        }
+        Log.d(TAG, "Ignoring undecryptable event ${event.id}")
     }
 
-    private suspend fun pushPendingMeasurements(circle: FamilyCircleEntity) {
+    private suspend fun pushPendingMeasurements(circles: List<FamilyCircleEntity>) {
+        if (circles.isEmpty()) return
+        val profile = prefs.getProfileSnapshot()
+        val fallbackCircle = resolveCurrentActiveCircle(circles, profile) ?: circles.last()
         val unsynced = healthDao.getUnsyncedMeasurements()
         for (item in unsynced) {
+            val target = if (item.circleId.isBlank()) {
+                fallbackCircle
+            } else {
+                circles.firstOrNull { it.circleId == item.circleId } ?: continue
+            }
             val withCircle = if (item.circleId.isBlank()) {
-                item.copy(circleId = circle.circleId).also { healthDao.upsertMeasurement(it) }
+                item.copy(circleId = target.circleId).also { healthDao.upsertMeasurement(it) }
             } else {
                 item
             }
-            pushSingleMeasurement(withCircle, circle)
+            pushSingleMeasurement(withCircle, target)
         }
     }
 
@@ -385,7 +505,14 @@ class FamilySyncRepository(
         return accepted
     }
 
+    private fun resolveCurrentActiveCircle(
+        circles: List<FamilyCircleEntity>,
+        profile: UserProfile
+    ): FamilyCircleEntity? =
+        circles.firstOrNull { it.circleId == profile.activeCircleId } ?: circles.lastOrNull()
+
     companion object {
         private const val TAG = "FamilySyncRepository"
+        private const val MAX_COMBINED_RELAYS = 8
     }
 }

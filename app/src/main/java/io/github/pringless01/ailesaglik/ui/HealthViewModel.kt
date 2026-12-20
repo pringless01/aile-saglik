@@ -23,28 +23,40 @@ import io.github.pringless01.ailesaglik.ocr.OcrConfidence
 import io.github.pringless01.ailesaglik.ocr.ParsedMeasurementResult
 import io.github.pringless01.ailesaglik.sync.FamilySyncRepository
 import io.github.pringless01.ailesaglik.sync.RelayPoolStatus
+import io.github.pringless01.ailesaglik.update.AppUpdateManager
+import io.github.pringless01.ailesaglik.update.ReleaseUpdateInfo
+import io.github.pringless01.ailesaglik.update.UpdateUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 class HealthViewModel(
     private val repository: FamilySyncRepository,
-    private val ocrEngine: DeviceOcrEngine
+    private val ocrEngine: DeviceOcrEngine,
+    private val updateManager: AppUpdateManager? = null
 ) : ViewModel() {
 
     val userProfile: StateFlow<UserProfile?> = repository.userProfile.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = null
+    )
+
+    val allCircles: StateFlow<List<FamilyCircleEntity>> = repository.allCircles.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList()
     )
 
     val activeCircle: StateFlow<FamilyCircleEntity?> = repository.activeCircle.stateIn(
@@ -61,8 +73,14 @@ class HealthViewModel(
 
     val relayPoolStatus: StateFlow<RelayPoolStatus> = repository.relayPoolStatus
 
+    private val _idleUpdateState = MutableStateFlow<UpdateUiState>(UpdateUiState.Idle)
+    val updateUiState: StateFlow<UpdateUiState> = updateManager?.state ?: _idleUpdateState.asStateFlow()
+
     private val _selectedMemberFilter = MutableStateFlow<String?>(null)
     val selectedMemberFilter: StateFlow<String?> = _selectedMemberFilter.asStateFlow()
+
+    private val _selectedDashboardCircleId = MutableStateFlow<String?>(null)
+    val selectedDashboardCircleId: StateFlow<String?> = _selectedDashboardCircleId.asStateFlow()
 
     private val _pendingOcrResult = MutableStateFlow<ParsedMeasurementResult?>(null)
     val pendingOcrResult: StateFlow<ParsedMeasurementResult?> = _pendingOcrResult.asStateFlow()
@@ -101,10 +119,62 @@ class HealthViewModel(
                     _autoCaptureState.value = autoCaptureTracker.setEnabled(enabled)
                 }
         }
+        viewModelScope.launch {
+            val updater = updateManager ?: return@launch
+            val profile = repository.userProfile.first()
+            val nowMs = System.currentTimeMillis()
+            if (profile.onboardingCompleted && nowMs - profile.lastUpdateCheckEpochMs >= AUTO_UPDATE_CHECK_INTERVAL_MS) {
+                repository.setLastUpdateCheckEpochMs(nowMs)
+                updater.checkForUpdates(manual = false)
+            }
+        }
     }
 
     fun selectMemberFilter(authorName: String?) {
         _selectedMemberFilter.value = authorName
+    }
+
+    fun selectDashboardGroupFilter(circleId: String?) {
+        _selectedDashboardCircleId.value = circleId
+    }
+
+    fun selectCircle(circleId: String) {
+        viewModelScope.launch {
+            repository.selectActiveCircle(circleId)
+        }
+    }
+
+    fun checkForUpdatesManual() {
+        val updater = updateManager ?: return
+        viewModelScope.launch {
+            repository.setLastUpdateCheckEpochMs(System.currentTimeMillis())
+            updater.checkForUpdates(manual = true)
+        }
+    }
+
+    fun startUpdateDownload(info: ReleaseUpdateInfo) {
+        val updater = updateManager ?: return
+        viewModelScope.launch {
+            updater.downloadAndInstall(info)
+        }
+    }
+
+    fun installDownloadedUpdate(info: ReleaseUpdateInfo, apkFile: File) {
+        updateManager?.promptInstall(info, apkFile)
+    }
+
+    fun openInstallPermissionSettings() {
+        updateManager?.openUnknownSourcesSettings()
+    }
+
+    fun dismissUpdateBanner(tag: String) {
+        viewModelScope.launch {
+            repository.setDismissedUpdateTag(tag)
+        }
+    }
+
+    fun onAppResumed() {
+        updateManager?.onAppResumed()
     }
 
     fun clearFeedbackMessage() {
@@ -300,6 +370,7 @@ class HealthViewModel(
         glucoseMgDl: Int? = null,
         glucoseContext: GlucoseContext? = null,
         note: String? = null,
+        targetCircleIds: List<String>? = null,
         onSaved: () -> Unit
     ) {
         viewModelScope.launch {
@@ -310,7 +381,8 @@ class HealthViewModel(
                 pulse = pulse,
                 glucoseMgDl = glucoseMgDl,
                 glucoseContext = glucoseContext,
-                note = note
+                note = note,
+                targetCircleIds = targetCircleIds
             )
             _pendingOcrResult.value = null
             _feedbackMessage.value = "Ölçüm kaydedildi"
@@ -327,7 +399,7 @@ class HealthViewModel(
     fun createCircle(circleName: String) {
         viewModelScope.launch {
             repository.createFamilyCircle(circleName)
-            _feedbackMessage.value = "Aile çemberi oluşturuldu"
+            _feedbackMessage.value = "Aile grubu oluşturuldu"
         }
     }
 
@@ -335,7 +407,7 @@ class HealthViewModel(
         viewModelScope.launch {
             val result = repository.joinFamilyCircleFromQr(rawQr)
             result.onSuccess { circle ->
-                _feedbackMessage.value = "${circle.circleName} çemberine katıldınız"
+                _feedbackMessage.value = "${circle.circleName} grubuna katıldınız"
                 onSuccess()
             }.onFailure { err ->
                 _feedbackMessage.value = err.message ?: "QR kod okunamadı"
@@ -343,10 +415,13 @@ class HealthViewModel(
         }
     }
 
-    fun leaveCircle() {
+    fun leaveCircle(circleId: String? = null) {
         viewModelScope.launch {
-            repository.leaveFamilyCircle()
-            _feedbackMessage.value = "Çemberden ayrıldınız"
+            if (circleId != null && _selectedDashboardCircleId.value == circleId) {
+                _selectedDashboardCircleId.value = null
+            }
+            repository.leaveFamilyCircle(circleId)
+            _feedbackMessage.value = "Gruptan ayrıldınız"
         }
     }
 
@@ -356,6 +431,7 @@ class HealthViewModel(
             clearLivePreReads()
             _pendingOcrResult.value = null
             _selectedMemberFilter.value = null
+            _selectedDashboardCircleId.value = null
             _feedbackMessage.value = null
             onCleared()
         }
@@ -379,16 +455,18 @@ class HealthViewModel(
 
     class Factory(
         private val repository: FamilySyncRepository,
-        private val ocrEngine: DeviceOcrEngine
+        private val ocrEngine: DeviceOcrEngine,
+        private val updateManager: AppUpdateManager? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return HealthViewModel(repository, ocrEngine) as T
+            return HealthViewModel(repository, ocrEngine, updateManager) as T
         }
     }
 
     companion object {
         private const val LIVE_THROTTLE_MS = 120L
         private const val MAX_LIVE_SNAPSHOTS = 6
+        private const val AUTO_UPDATE_CHECK_INTERVAL_MS = 6L * 3600L * 1000L
     }
 }

@@ -3,6 +3,8 @@ package io.github.pringless01.ailesaglik.ui.capture
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -58,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.pringless01.ailesaglik.R
+import io.github.pringless01.ailesaglik.data.local.FamilyCircleEntity
 import io.github.pringless01.ailesaglik.data.model.GlucoseContext
 import io.github.pringless01.ailesaglik.data.model.HealthEvaluator
 import io.github.pringless01.ailesaglik.data.model.HealthSeverity
@@ -87,8 +90,28 @@ fun ConfirmMeasurementScreen(
     onSaved: () -> Unit
 ) {
     val parsed by viewModel.pendingOcrResult.collectAsStateWithLifecycle()
+    val allCircles by viewModel.allCircles.collectAsStateWithLifecycle()
+    val activeCircle by viewModel.activeCircle.collectAsStateWithLifecycle()
+    val profile by viewModel.userProfile.collectAsStateWithLifecycle()
     val type = parsed?.type ?: fallbackType
 
+    val defaultShareIds = remember(allCircles, activeCircle?.circleId, profile?.preferredShareCircleIdsCsv) {
+        val validIds = allCircles.map { it.circleId }.toSet()
+        val remembered = profile?.preferredShareCircleIdsCsv.orEmpty()
+            .split(",")
+            .filter { it in validIds }
+            .toSet()
+        when {
+            remembered.isNotEmpty() -> remembered
+            activeCircle != null -> setOf(activeCircle!!.circleId)
+            allCircles.isNotEmpty() -> setOf(allCircles.last().circleId)
+            else -> emptySet()
+        }
+    }
+
+    var selectedCircleIds by rememberSaveable(allCircles.size, activeCircle?.circleId) {
+        mutableStateOf(defaultShareIds.toList())
+    }
     var sysText by rememberSaveable(parsed) { mutableStateOf(parsed?.systolic?.toString().orEmpty()) }
     var diaText by rememberSaveable(parsed) { mutableStateOf(parsed?.diastolic?.toString().orEmpty()) }
     var pulseText by rememberSaveable(parsed) { mutableStateOf(parsed?.pulse?.toString().orEmpty()) }
@@ -106,6 +129,17 @@ fun ConfirmMeasurementScreen(
         failureReason = parsed?.failureReason,
         ocrWarnings = parsed?.warnings.orEmpty(),
         alternatives = parsed?.alternatives.orEmpty(),
+        availableCircles = allCircles,
+        selectedCircleIds = selectedCircleIds.toSet(),
+        onToggleCircle = { circleId ->
+            val current = selectedCircleIds.toMutableSet()
+            if (circleId in current) {
+                if (current.size > 1) current.remove(circleId)
+            } else {
+                current.add(circleId)
+            }
+            selectedCircleIds = current.toList()
+        },
         absurdConfirmed = absurdConfirmed,
         onAbsurdConfirmedChange = { absurdConfirmed = it },
         sysText = sysText,
@@ -136,13 +170,14 @@ fun ConfirmMeasurementScreen(
                 glucoseMgDl = if (type == MeasurementType.BLOOD_GLUCOSE) glucoseInt else null,
                 glucoseContext = if (type == MeasurementType.BLOOD_GLUCOSE) glucoseContext else null,
                 note = noteText,
+                targetCircleIds = if (allCircles.size > 1) selectedCircleIds else null,
                 onSaved = onSaved
             )
         }
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun ConfirmMeasurementContent(
     type: MeasurementType,
@@ -167,6 +202,9 @@ internal fun ConfirmMeasurementContent(
     failureReason: OcrFailureReason? = null,
     ocrWarnings: List<PlausibilityWarning> = emptyList(),
     alternatives: List<AlternativeReading> = emptyList(),
+    availableCircles: List<FamilyCircleEntity> = emptyList(),
+    selectedCircleIds: Set<String> = emptySet(),
+    onToggleCircle: (String) -> Unit = {},
     absurdConfirmed: Boolean = false,
     onAbsurdConfirmedChange: (Boolean) -> Unit = {},
     onApplyAlternative: (AlternativeReading) -> Unit = {}
@@ -396,6 +434,38 @@ internal fun ConfirmMeasurementContent(
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Bold
                         )
+                    }
+                }
+            }
+
+            if (availableCircles.size > 1) {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.confirm_share_groups_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            availableCircles.forEach { circle ->
+                                val selected = circle.circleId in selectedCircleIds
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { onToggleCircle(circle.circleId) },
+                                    label = { Text(circle.circleName, fontWeight = FontWeight.SemiBold) }
+                                )
+                            }
+                        }
                     }
                 }
             }

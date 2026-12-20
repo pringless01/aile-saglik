@@ -144,4 +144,29 @@
     <string name="about_delete_dialog_body">This cannot be undone. All local measurements, family circle pairing, and settings will be removed and the app will return to setup.</string>
     <string name="about_delete_confirm">Delete Permanently</string>
     <string name="about_cancel">Cancel</string>
+
+    <!-- Multi-Group Family Circles -->
+    <string name="circle_my_groups">My Family Groups</string>
+    <string name="circle_active_badge">Active</string>
+    <string name="circle_add_or_join_title">Add or Join Another Group</string>
+    <string name="circle_leave_confirm_title">Leave Group?</string>
+    <string name="circle_leave_confirm_body">Leave \"%1$s\"? Your own readings will stay saved on your phone.</string>
+    <string name="home_all_groups">All Groups</string>
+    <string name="home_extra_groups_suffix" tools:ignore="PluralsCandidate">+%1$d more</string>
+    <string name="confirm_share_groups_title">Share with Family Groups</string>
+
+    <!-- In-App Self-Update -->
+    <string name="update_available_title">New Update Available (%1$s)</string>
+    <string name="update_data_safe_note">Your readings and family groups stay saved; no data is deleted.</string>
+    <string name="update_now_button">Update Now</string>
+    <string name="update_later_button">Later</string>
+    <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="update_grant_install_perm">Allow Install Permission</string>
+    <string name="update_grant_install_desc">Enable \"Allow from this source\" once and press Back to install automatically.</string>
+    <string name="update_install_ready">Install Update</string>
+    <string name="about_update_section_title">App Updates</string>
+    <string name="about_check_updates">Check for Updates</string>
+    <string name="about_checking_updates">Checking…</string>
+    <string name="about_up_to_date">App is up to date (%1$s)</string>
+    <string name="update_open_github_fallback">Download from GitHub</string>
 </resources>

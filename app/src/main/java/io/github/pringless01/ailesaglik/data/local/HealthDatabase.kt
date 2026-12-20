@@ -6,6 +6,10 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 
+/**
+ * Local SQLite database for measurements and family circles.
+ * NOTE: Never enable fallbackToDestructiveMigration() so all user data is preserved across app updates.
+ */
 @Database(
     entities = [MeasurementEntity::class, FamilyCircleEntity::class],
     version = 1,

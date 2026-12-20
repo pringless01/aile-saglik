@@ -71,4 +71,19 @@ class NostrProtocolTest {
         assertThat(received.id).isEqualTo(event.id)
         assertThat(NostrProtocol.verifyEvent(received)).isTrue()
     }
+
+    @Test
+    fun buildSubscribeMessage_multiTopic_includesAllDistinctTopics() {
+        val raw = NostrProtocol.buildSubscribeMessage(
+            subscriptionId = "live-abc123",
+            topicTags = listOf("as1-group-one", "as1-group-two", "as1-group-one"),
+            sinceEpochSec = 1_750_000_000L,
+            limit = 300
+        )
+
+        assertThat(raw).contains(""""REQ","live-abc123"""")
+        assertThat(raw).contains(""""#t":["as1-group-one","as1-group-two"]""")
+        assertThat(raw).contains(""""since":1750000000""")
+        assertThat(raw).contains(""""limit":300""")
+    }
 }

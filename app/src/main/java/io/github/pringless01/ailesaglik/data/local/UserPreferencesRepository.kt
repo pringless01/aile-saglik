@@ -32,6 +32,10 @@ class UserPreferencesRepository(
         val AUTO_CAPTURE = booleanPreferencesKey("auto_capture_enabled")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_completed")
         val LAST_SYNC_EPOCH_SEC = longPreferencesKey("last_sync_epoch_sec")
+        val ACTIVE_CIRCLE_ID = stringPreferencesKey("active_circle_id")
+        val PREFERRED_SHARE_CIRCLES = stringPreferencesKey("preferred_share_circle_ids_csv")
+        val LAST_UPDATE_CHECK_MS = longPreferencesKey("last_update_check_epoch_ms")
+        val DISMISSED_UPDATE_TAG = stringPreferencesKey("dismissed_update_tag")
     }
 
     val userProfile: Flow<UserProfile> = context.userPreferencesDataStore.data.map { prefs ->
@@ -43,7 +47,11 @@ class UserPreferencesRepository(
             liveSyncEnabled = prefs[Keys.LIVE_SYNC] ?: true,
             autoCaptureEnabled = prefs[Keys.AUTO_CAPTURE] ?: true,
             onboardingCompleted = prefs[Keys.ONBOARDING_DONE] ?: false,
-            lastSyncEpochSec = prefs[Keys.LAST_SYNC_EPOCH_SEC] ?: 0L
+            lastSyncEpochSec = prefs[Keys.LAST_SYNC_EPOCH_SEC] ?: 0L,
+            activeCircleId = prefs[Keys.ACTIVE_CIRCLE_ID].orEmpty(),
+            preferredShareCircleIdsCsv = prefs[Keys.PREFERRED_SHARE_CIRCLES].orEmpty(),
+            lastUpdateCheckEpochMs = prefs[Keys.LAST_UPDATE_CHECK_MS] ?: 0L,
+            dismissedUpdateTag = prefs[Keys.DISMISSED_UPDATE_TAG].orEmpty()
         )
     }
 
@@ -101,6 +109,34 @@ class UserPreferencesRepository(
             if (epochSec > prev) {
                 prefs[Keys.LAST_SYNC_EPOCH_SEC] = epochSec
             }
+        }
+    }
+
+    suspend fun setActiveCircleId(circleId: String) {
+        context.userPreferencesDataStore.edit { prefs ->
+            prefs[Keys.ACTIVE_CIRCLE_ID] = circleId
+        }
+    }
+
+    suspend fun setPreferredShareCircleIds(circleIds: Set<String>) {
+        context.userPreferencesDataStore.edit { prefs ->
+            prefs[Keys.PREFERRED_SHARE_CIRCLES] = circleIds
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .distinct()
+                .joinToString(",")
+        }
+    }
+
+    suspend fun setLastUpdateCheckEpochMs(epochMs: Long) {
+        context.userPreferencesDataStore.edit { prefs ->
+            prefs[Keys.LAST_UPDATE_CHECK_MS] = epochMs
+        }
+    }
+
+    suspend fun setDismissedUpdateTag(tag: String) {
+        context.userPreferencesDataStore.edit { prefs ->
+            prefs[Keys.DISMISSED_UPDATE_TAG] = tag
         }
     }
 

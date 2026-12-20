@@ -51,7 +51,11 @@ data class UserProfile(
     val liveSyncEnabled: Boolean = true,
     val autoCaptureEnabled: Boolean = true,
     val onboardingCompleted: Boolean = false,
-    val lastSyncEpochSec: Long = 0L
+    val lastSyncEpochSec: Long = 0L,
+    val activeCircleId: String = "",
+    val preferredShareCircleIdsCsv: String = "",
+    val lastUpdateCheckEpochMs: Long = 0L,
+    val dismissedUpdateTag: String = ""
 )
 
 object HealthEvaluator {

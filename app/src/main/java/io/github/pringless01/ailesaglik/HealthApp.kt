@@ -11,6 +11,7 @@ import io.github.pringless01.ailesaglik.sync.FamilySyncRepository
 import io.github.pringless01.ailesaglik.sync.HealthNotificationHelper
 import io.github.pringless01.ailesaglik.sync.NostrRelayPool
 import io.github.pringless01.ailesaglik.sync.SecretProtector
+import io.github.pringless01.ailesaglik.update.AppUpdateManager
 
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
@@ -23,6 +24,7 @@ class AppContainer(context: Context) {
     val relayPool: NostrRelayPool by lazy { NostrRelayPool() }
     val notificationHelper: HealthNotificationHelper by lazy { HealthNotificationHelper(appContext) }
     val ocrEngine: DeviceOcrEngine by lazy { DeviceOcrEngine() }
+    val updateManager: AppUpdateManager by lazy { AppUpdateManager(appContext) }
 
     val syncRepository: FamilySyncRepository by lazy {
         FamilySyncRepository(
