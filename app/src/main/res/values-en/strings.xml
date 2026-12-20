@@ -18,11 +18,8 @@
     <string name="home_measure_glucose">MEASURE BLOOD GLUCOSE</string>
     <string name="home_measure_glucose_sub">Take a photo of the glucometer screen</string>
     <string name="home_family_circle">Family Circle &amp; QR</string>
-    <string name="home_history">Past Readings</string>
     <string name="home_latest_measurement">Latest Reading</string>
     <string name="home_no_measurements">No readings recorded yet</string>
-    <string name="home_switch_to_family">Family</string>
-    <string name="home_switch_to_elder">Easy</string>
     <string name="home_filter_all">All</string>
 
     <!-- Labels & Units -->
@@ -103,7 +100,6 @@
     <string name="circle_sync_now">Sync Now</string>
     <string name="circle_leave">Leave Circle</string>
     <string name="circle_connected_relays" tools:ignore="PluralsCandidate">%1$d / %2$d open relays connected</string>
-    <string name="circle_not_joined">Not connected to a family circle yet</string>
 
     <!-- Notifications -->
     <string name="notif_channel_service">Live Sync</string>
@@ -169,4 +165,59 @@
     <string name="about_checking_updates">Checking…</string>
     <string name="about_up_to_date">App is up to date (%1$s)</string>
     <string name="update_open_github_fallback">Download from GitHub</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_measure">Measure</string>
+    <string name="nav_history">History</string>
+    <string name="nav_groups">Groups</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Measure Tab -->
+    <string name="home_greeting">Hello, %1$s</string>
+    <string name="home_greeting_default">Hello</string>
+    <string name="home_group_connected_sub">Instant encrypted family sharing active</string>
+    <string name="home_group_empty_sub">Tap to pair with your family</string>
+    <string name="home_camera_read_chip">Scan Screen</string>
+    <string name="home_manual_entry_chip">Enter Manually</string>
+    <string name="home_see_all">See All</string>
+    <string name="home_empty_hint">Use the cards above to scan your monitor screen automatically or enter values manually.</string>
+
+    <!-- History Tab & Measurement Cards -->
+    <string name="dashboard_summary_bp">Latest BP</string>
+    <string name="dashboard_summary_glucose">Latest Glucose</string>
+    <string name="dashboard_filter_group">Group</string>
+    <string name="dashboard_filter_member">Member</string>
+    <string name="dashboard_filter_type">Type</string>
+    <string name="date_today">Today</string>
+    <string name="date_yesterday">Yesterday</string>
+    <string name="date_count_suffix" tools:ignore="PluralsCandidate">%1$d entries</string>
+    <string name="card_bp_caption">Sys / Dia</string>
+    <string name="card_pulse_caption">Pulse</string>
+    <string name="card_status_synced">Shared</string>
+    <string name="card_status_local">On device</string>
+    <string name="card_delete_title">Delete Reading?</string>
+    <string name="card_delete_body">This reading will be removed from your device.</string>
+    <string name="card_delete_confirm">Delete</string>
+
+    <!-- Groups Tab -->
+    <string name="circle_show_qr">Invite QR Code</string>
+    <string name="circle_qr_dialog_close">Close</string>
+    <string name="circle_new_group_btn">New Group</string>
+    <string name="circle_empty_step1">1. Tap \'New Group\' to create a family group.</string>
+    <string name="circle_empty_step2">2. Scan the invite QR code from other family members\' phones.</string>
+    <string name="circle_empty_step3">3. Readings sync instantly with end-to-end encryption.</string>
+    <string name="circle_network_details_show">Show Relay Nodes</string>
+    <string name="circle_network_details_hide">Hide Relay Nodes</string>
+
+    <!-- Settings Tab -->
+    <string name="settings_title">Settings &amp; About</string>
+    <string name="settings_profile_title">Profile &amp; Preferences</string>
+    <string name="settings_member_name">Display Name</string>
+    <string name="settings_edit_name">Edit Name</string>
+    <string name="settings_save">Save</string>
+    <string name="settings_start_screen">Default Start Screen</string>
+    <string name="settings_start_measure">Easy Measure</string>
+    <string name="settings_start_history">History Feed</string>
+    <string name="settings_auto_capture_title">Automatic Camera Capture</string>
+    <string name="settings_auto_capture_desc">Captures automatically when monitor digits stabilize.</string>
 </resources>

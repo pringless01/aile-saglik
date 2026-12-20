@@ -10,6 +10,7 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.mlkit.vision.MlKitAnalyzer
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,7 +40,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -227,6 +235,34 @@ fun QrScannerScreen(
                     previewView
                 }
             )
+
+            // Centered 250dp rounded-square QR viewfinder target overlay
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        compositingStrategy = CompositingStrategy.Offscreen
+                    }
+            ) {
+                val framePx = 250.dp.toPx().coerceAtMost(minOf(size.width, size.height) * 0.78f)
+                val left = (size.width - framePx) / 2f
+                val top = (size.height - framePx) / 2f
+                drawRect(color = Color.Black.copy(alpha = 0.50f))
+                drawRoundRect(
+                    color = Color.Transparent,
+                    topLeft = Offset(left, top),
+                    size = Size(framePx, framePx),
+                    cornerRadius = CornerRadius(24.dp.toPx(), 24.dp.toPx()),
+                    blendMode = BlendMode.Clear
+                )
+                drawRoundRect(
+                    color = Color(0xFF4DD0E1),
+                    topLeft = Offset(left, top),
+                    size = Size(framePx, framePx),
+                    cornerRadius = CornerRadius(24.dp.toPx(), 24.dp.toPx()),
+                    style = Stroke(width = 4.dp.toPx())
+                )
+            }
 
             Surface(
                 color = if (invalidQrHint) {

@@ -23,11 +23,13 @@ Büyüklerimiz her gün tansiyon ve kan şekeri ölçüyor; ancak bu değerleri 
 - **Sunucusuz Açık Ağ Senkronizasyonu (0 TL):** Kendi sunucunuzu kurmanıza veya hesap açmanıza gerek yok. Veriler ücretsiz açık **Nostr Relay Ağı** üzerinden birden fazla düğüme yedekli olarak iletilir.
 - **Uçtan Uca Gizlilik (AES-256-GCM + BIP-340):** Aile çemberi oluşturulduğunda üretilen 256-bit gizli anahtar yalnızca **QR kod** ile aile üyelerinin cihazlarına aktarılır. Açık ağdaki düğümler sağlık verilerini okuyamaz.
 - **QR Kod ile 2 Saniyede Eşleştirme:** E-posta, şifre veya telefon numarası yok. Bir kişi **Aile Çemberi** oluşturur, diğer aile bireyleri QR kodu tarayarak anında çembere katılır.
-- **Çoklu Üye & Karşılıklı Paylaşım:** Birden fazla aile üyesi aynı çemberde birbirinin ölçümlerini takip edebilir ve kendi ölçümlerini paylaşabilir.
+- **Çoklu Grup & Karşılıklı Paylaşım:** WhatsApp grupları gibi birden fazla aile grubu oluşturabilir; üyeler her grupta birbirinin ölçümlerini takip edip kendi ölçümlerini paylaşabilir.
+- **Uygulama İçi Güncelleme (GitHub Releases):** Yeni sürümler uygulama içinden kontrol edilip yerel veriler korunarak doğrudan indirilebilir.
 - **Anlık Bildirimler & Kritik Eşik Uyarıları:** Yeni ölçüm girildiğinde aile bireylerine anlık bildirim gider; kritik yüksek/düşük değerlerde yüksek öncelikli uyarı gösterilir.
-- **İki Arayüz Modu:**
-  - **Kolay Mod (Ölçüm Yapan):** Devasa yüksek kontrastlı butonlar, sade akış.
-  - **Aile Takip Modu:** Üye filtreli zaman akışı, renkli durum rozetleri (`Normal`, `Sınırda`, `Yüksek`, `Düşük`) ve senkronizasyon göstergesi.
+- **4 Sekmeli Material 3 Arayüz:**
+  - **Ölçüm (Kolay Mod):** Kişisel karşılama, yüksek kontrastlı gradyan `Tansiyon` ve `Kan Şekeri` kartları (`Kamerayla Oku` / `Elle Gir`).
+  - **Takip:** Son ölçüm özet kartları, grup/kişi/tür filtreleri, tarihe göre gruplanmış zaman akışı ve renkli durum rozetleri (`Normal`, `Sınırda`, `Yüksek`, `Düşük`).
+  - **Gruplar & Ayarlar:** QR ile katılma/davet penceresi, profil adı düzenleme, varsayılan açılış ekranı, kamerada otomatik çekim anahtarı ve uygulama güncelleme denetimi.
 - **Çoklu Dil Desteği:** Türkçe ve İngilizce yerleşik destek (yeni diller kolayca eklenebilir).
 
 ---
@@ -102,7 +104,7 @@ Katkı rehberi için [CONTRIBUTING.md](CONTRIBUTING.md) dosyasına göz atabilir
 
 - **Gizlilik Politikası / Privacy Policy:** [PRIVACY_POLICY.md](PRIVACY_POLICY.md)
 - **Google Play Yayın Rehberi & Mağaza Metinleri:** [store-listing/PLAY_STORE_LISTING.md](store-listing/PLAY_STORE_LISTING.md)
-- **Sürüm / Release:** `v0.22.0` (`io.github.pringless01.ailesaglik`, imzalı R8 APK & AAB, uygulama içi güncelleme & çoklu grup desteği)
+- **Sürüm / Release:** `v0.23.0` (`io.github.pringless01.ailesaglik`, imzalı R8 APK & AAB, 4 sekmeli Material 3 arayüz, uygulama içi güncelleme & çoklu grup desteği)
 - **Lisans / License:** Bu proje [MIT Lisansı](LICENSE) ile lisanslanmıştır (`Copyright © 2026 Musa Su`).
 
 > **Tıbbi Uyarı / Medical Disclaimer:** Bu uygulama yalnızca kişisel/aile içi ölçüm kaydı ve takibi içindir; tıbbi tanı veya tedavi yerine geçmez.

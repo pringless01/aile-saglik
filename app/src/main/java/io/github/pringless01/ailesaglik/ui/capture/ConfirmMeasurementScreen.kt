@@ -322,6 +322,56 @@ internal fun ConfirmMeasurementContent(
                 }
             }
 
+            // Live reading & color-coded assessment summary card
+            if (basicValid) {
+                val (sevBg, sevFg, sevLabel) = when (severity) {
+                    HealthSeverity.NORMAL -> Triple(SeverityNormalBg, SeverityNormalFg, stringResource(R.string.severity_normal))
+                    HealthSeverity.ELEVATED -> Triple(SeverityElevatedBg, SeverityElevatedFg, stringResource(R.string.severity_elevated))
+                    HealthSeverity.HIGH -> Triple(SeverityHighBg, SeverityHighFg, stringResource(R.string.severity_high))
+                    HealthSeverity.LOW -> Triple(SeverityLowBg, SeverityLowFg, stringResource(R.string.severity_low))
+                }
+                val liveSummaryValue = when (type) {
+                    MeasurementType.BLOOD_PRESSURE -> {
+                        if (pulseInt != null) "$sysInt / $diaInt mmHg  •  $pulseInt"
+                        else "$sysInt / $diaInt mmHg"
+                    }
+                    MeasurementType.BLOOD_GLUCOSE -> "$glucoseInt mg/dL"
+                }
+                Surface(
+                    color = sevBg,
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, sevFg.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = liveSummaryValue,
+                            color = sevFg,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Surface(
+                            color = sevFg,
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.confirm_assessment_label, sevLabel),
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
             // 1-tap alternative OCR candidates from competing passes
             if (alternatives.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

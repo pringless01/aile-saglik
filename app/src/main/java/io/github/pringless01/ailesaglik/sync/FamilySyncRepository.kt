@@ -60,6 +60,13 @@ class FamilySyncRepository(
         prefs.setElderMode(enabled)
     }
 
+    suspend fun updateMemberName(name: String) {
+        val clean = name.trim()
+        if (clean.isNotEmpty()) {
+            prefs.updateMemberName(clean)
+        }
+    }
+
     suspend fun setAutoCaptureEnabled(enabled: Boolean) {
         prefs.setAutoCaptureEnabled(enabled)
     }

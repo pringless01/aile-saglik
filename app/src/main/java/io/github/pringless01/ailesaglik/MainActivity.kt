@@ -158,8 +158,15 @@ private fun AileSaglikAppRoot(viewModel: HealthViewModel) {
                 viewModel = viewModel,
                 onMeasureBloodPressure = { navController.navigate(Routes.capture(MeasurementType.BLOOD_PRESSURE)) },
                 onMeasureGlucose = { navController.navigate(Routes.capture(MeasurementType.BLOOD_GLUCOSE)) },
+                onManualEntry = { type ->
+                    viewModel.prepareManualEntry(type)
+                    navController.navigate(Routes.confirm(type))
+                },
                 onOpenFamilyCircle = { navController.navigate(Routes.CIRCLE) },
-                onOpenAbout = { navController.navigate(Routes.ABOUT) }
+                onOpenQrScanner = { navController.navigate(Routes.QR_SCANNER) },
+                onOpenAbout = { navController.navigate(Routes.ABOUT) },
+                versionName = BuildConfig.VERSION_NAME,
+                applicationId = BuildConfig.APPLICATION_ID
             )
         }
 

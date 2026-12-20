@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -22,7 +23,7 @@ import io.github.pringless01.ailesaglik.ocr.LcdQualityReport
 import io.github.pringless01.ailesaglik.ocr.OcrConfidence
 import io.github.pringless01.ailesaglik.sync.RelayPoolStatus
 import io.github.pringless01.ailesaglik.sync.RelayState
-import io.github.pringless01.ailesaglik.ui.about.AboutLegalScreen
+import io.github.pringless01.ailesaglik.ui.about.SettingsAndAboutContent
 import io.github.pringless01.ailesaglik.ui.capture.CaptureViewfinderOverlayContent
 import io.github.pringless01.ailesaglik.ui.capture.ConfirmMeasurementContent
 import io.github.pringless01.ailesaglik.ui.home.ElderHomeContent
@@ -93,9 +94,10 @@ private val sampleMeasurements = listOf(
 @Composable
 fun ElderHomeStandardPreview() {
     MyApplicationTheme(darkTheme = false) {
-        Surface {
+        Surface(color = MaterialTheme.colorScheme.background) {
             ElderHomeContent(
                 modifier = Modifier,
+                memberName = "Annem",
                 circle = sampleCircle,
                 relayStatus = sampleRelayStatus,
                 latestMeasurement = sampleMeasurements.first(),
@@ -227,12 +229,17 @@ fun ConfirmAbsurdWarningPreview() {
 @Composable
 fun AboutLegalPreview() {
     MyApplicationTheme(darkTheme = false) {
-        AboutLegalScreen(
-            versionName = "0.22.0",
-            applicationId = "io.github.pringless01.ailesaglik",
-            onBack = {},
-            onDeleteAllData = {}
-        )
+        Surface(color = MaterialTheme.colorScheme.background) {
+            SettingsAndAboutContent(
+                versionName = "0.23.0",
+                applicationId = "io.github.pringless01.ailesaglik",
+                memberName = "Musa",
+                elderModeDefault = false,
+                autoCaptureEnabled = true,
+                onCheckUpdates = {},
+                onDeleteAllData = {}
+            )
+        }
     }
 }
 
@@ -285,7 +292,7 @@ fun FamilyDashboardMultiGroupUpdatePreview() {
         createdAtMillis = 1_750_000_100_000L
     )
     MyApplicationTheme(darkTheme = false) {
-        Surface {
+        Surface(color = MaterialTheme.colorScheme.background) {
             FamilyDashboardContent(
                 modifier = Modifier,
                 circle = sampleCircle,

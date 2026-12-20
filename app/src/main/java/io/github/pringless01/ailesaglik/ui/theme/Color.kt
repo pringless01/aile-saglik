@@ -10,12 +10,20 @@ val TealOnContainer = Color(0xFF002020)
 val SlateSecondary = Color(0xFF3E5C76)
 val SlateContainer = Color(0xFFD8E7F5)
 
-val SurfaceLight = Color(0xFFF7FAFA)
-val SurfaceDark = Color(0xFF101616)
+val SurfaceLight = Color(0xFFF2F6F6)
+val SurfaceVariantLight = Color(0xFFE4EEEE)
+val OutlineVariantLight = Color(0xFFC8D8D8)
 
-// High-contrast semantic action colors for elderly readability
+val SurfaceDark = Color(0xFF0E1414)
+val SurfaceCardDark = Color(0xFF172020)
+val SurfaceVariantDark = Color(0xFF223030)
+val OutlineVariantDark = Color(0xFF334646)
+
+// High-contrast semantic action colors for elderly readability (WCAG AA+ on white text)
 val BpCardColor = Color(0xFFC62828)
+val BpCardAccent = Color(0xFF9A1B1B)
 val GlucoseCardColor = Color(0xFF1565C0)
+val GlucoseCardAccent = Color(0xFF0D47A1)
 
 val SeverityNormalBg = Color(0xFFE6F4EA)
 val SeverityNormalFg = Color(0xFF0D5B26)

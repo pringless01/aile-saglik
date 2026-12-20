@@ -13,8 +13,12 @@ private val DarkColorScheme = darkColorScheme(
     primaryContainer = Color(0xFF004F4F),
     onPrimaryContainer = Color(0xFFCFF2F0),
     secondary = Color(0xFFA7C7E7),
+    secondaryContainer = Color(0xFF263B4D),
+    onSecondaryContainer = Color(0xFFD8E7F5),
     background = SurfaceDark,
-    surface = SurfaceDark
+    surface = SurfaceCardDark,
+    surfaceVariant = SurfaceVariantDark,
+    outlineVariant = OutlineVariantDark
 )
 
 private val LightColorScheme = lightColorScheme(
@@ -26,7 +30,8 @@ private val LightColorScheme = lightColorScheme(
     secondaryContainer = SlateContainer,
     background = SurfaceLight,
     surface = Color.White,
-    surfaceVariant = Color(0xFFEAF1F1)
+    surfaceVariant = SurfaceVariantLight,
+    outlineVariant = OutlineVariantLight
 )
 
 @Composable

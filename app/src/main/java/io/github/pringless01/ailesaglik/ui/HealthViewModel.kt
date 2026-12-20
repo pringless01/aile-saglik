@@ -82,6 +82,9 @@ class HealthViewModel(
     private val _selectedDashboardCircleId = MutableStateFlow<String?>(null)
     val selectedDashboardCircleId: StateFlow<String?> = _selectedDashboardCircleId.asStateFlow()
 
+    private val _selectedTypeFilter = MutableStateFlow<MeasurementType?>(null)
+    val selectedTypeFilter: StateFlow<MeasurementType?> = _selectedTypeFilter.asStateFlow()
+
     private val _pendingOcrResult = MutableStateFlow<ParsedMeasurementResult?>(null)
     val pendingOcrResult: StateFlow<ParsedMeasurementResult?> = _pendingOcrResult.asStateFlow()
 
@@ -136,6 +139,19 @@ class HealthViewModel(
 
     fun selectDashboardGroupFilter(circleId: String?) {
         _selectedDashboardCircleId.value = circleId
+    }
+
+    fun selectTypeFilter(type: MeasurementType?) {
+        _selectedTypeFilter.value = type
+    }
+
+    fun updateMemberName(name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        viewModelScope.launch {
+            repository.updateMemberName(clean)
+            _feedbackMessage.value = "Adınız güncellendi"
+        }
     }
 
     fun selectCircle(circleId: String) {
@@ -432,6 +448,7 @@ class HealthViewModel(
             _pendingOcrResult.value = null
             _selectedMemberFilter.value = null
             _selectedDashboardCircleId.value = null
+            _selectedTypeFilter.value = null
             _feedbackMessage.value = null
             onCleared()
         }

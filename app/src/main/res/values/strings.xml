@@ -18,11 +18,8 @@
     <string name="home_measure_glucose">KAN ŞEKERİ ÖLÇ</string>
     <string name="home_measure_glucose_sub">Şeker cihazının fotoğrafını çek</string>
     <string name="home_family_circle">Aile Çemberi &amp; QR</string>
-    <string name="home_history">Geçmiş Ölçümler</string>
     <string name="home_latest_measurement">Son Ölçüm</string>
     <string name="home_no_measurements">Henüz kayıtlı ölçüm yok</string>
-    <string name="home_switch_to_family">Aile Modu</string>
-    <string name="home_switch_to_elder">Kolay Mod</string>
     <string name="home_filter_all">Tümü</string>
 
     <!-- Labels & Units -->
@@ -103,7 +100,6 @@
     <string name="circle_sync_now">Şimdi Eşitle</string>
     <string name="circle_leave">Çemberden Ayrıl</string>
     <string name="circle_connected_relays" tools:ignore="PluralsCandidate">%1$d / %2$d açık ağ bağlı</string>
-    <string name="circle_not_joined">Henüz bir aile çemberine bağlı değil</string>
 
     <!-- Notifications -->
     <string name="notif_channel_service">Canlı Senkronizasyon</string>
@@ -169,4 +165,59 @@
     <string name="about_checking_updates">Kontrol ediliyor…</string>
     <string name="about_up_to_date">Uygulamanız güncel (%1$s)</string>
     <string name="update_open_github_fallback">GitHub\'dan İndir</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_measure">Ölçüm</string>
+    <string name="nav_history">Takip</string>
+    <string name="nav_groups">Gruplar</string>
+    <string name="nav_settings">Ayarlar</string>
+
+    <!-- Measure Tab -->
+    <string name="home_greeting">Merhaba, %1$s</string>
+    <string name="home_greeting_default">Merhaba</string>
+    <string name="home_group_connected_sub">Anlık şifreli aile paylaşımı aktif</string>
+    <string name="home_group_empty_sub">Ailenizle eşleştirmek için dokunun</string>
+    <string name="home_camera_read_chip">Kamerayla Oku</string>
+    <string name="home_manual_entry_chip">Elle Gir</string>
+    <string name="home_see_all">Tümünü Gör</string>
+    <string name="home_empty_hint">Yukarıdaki kartlardan kamera ile otomatik okuyabilir veya elle değer girebilirsiniz.</string>
+
+    <!-- History Tab & Measurement Cards -->
+    <string name="dashboard_summary_bp">Son Tansiyon</string>
+    <string name="dashboard_summary_glucose">Son Şeker</string>
+    <string name="dashboard_filter_group">Grup</string>
+    <string name="dashboard_filter_member">Kişi</string>
+    <string name="dashboard_filter_type">Ölçüm Türü</string>
+    <string name="date_today">Bugün</string>
+    <string name="date_yesterday">Dün</string>
+    <string name="date_count_suffix" tools:ignore="PluralsCandidate">%1$d kayıt</string>
+    <string name="card_bp_caption">Büyük / Küçük</string>
+    <string name="card_pulse_caption">Nabız</string>
+    <string name="card_status_synced">Paylaşıldı</string>
+    <string name="card_status_local">Cihazda</string>
+    <string name="card_delete_title">Ölçüm Silinsin mi?</string>
+    <string name="card_delete_body">Bu ölçüm kaydı cihazınızdan kaldırılacak.</string>
+    <string name="card_delete_confirm">Sil</string>
+
+    <!-- Groups Tab -->
+    <string name="circle_show_qr">Davet QR Kodu</string>
+    <string name="circle_qr_dialog_close">Kapat</string>
+    <string name="circle_new_group_btn">Yeni Grup Kur</string>
+    <string name="circle_empty_step1">1. \'Yeni Grup Kur\' ile bir aile grubu oluşturun.</string>
+    <string name="circle_empty_step2">2. Açılan QR kodu diğer aile bireylerinin telefonundan okutun.</string>
+    <string name="circle_empty_step3">3. Ölçümler sunucusuz ve şifreli olarak anında paylaşılır.</string>
+    <string name="circle_network_details_show">Ağ Düğümlerini Göster</string>
+    <string name="circle_network_details_hide">Ağ Düğümlerini Gizle</string>
+
+    <!-- Settings Tab -->
+    <string name="settings_title">Ayarlar ve Hakkında</string>
+    <string name="settings_profile_title">Profil ve Tercihler</string>
+    <string name="settings_member_name">Görünen Adınız</string>
+    <string name="settings_edit_name">Adı Düzenle</string>
+    <string name="settings_save">Kaydet</string>
+    <string name="settings_start_screen">Varsayılan Açılış Ekranı</string>
+    <string name="settings_start_measure">Kolay Ölçüm</string>
+    <string name="settings_start_history">Takip Paneli</string>
+    <string name="settings_auto_capture_title">Kamerada Otomatik Çekim</string>
+    <string name="settings_auto_capture_desc">Ekran net okunduğunda tuşa basmadan otomatik yakalar.</string>
 </resources>
