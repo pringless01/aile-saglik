@@ -41,8 +41,8 @@ android {
         applicationId = "io.github.pringless01.ailesaglik"
         minSdk = 24
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.23.1"
+        versionCode = 7
+        versionName = "0.24.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

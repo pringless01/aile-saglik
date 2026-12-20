@@ -27,3 +27,9 @@ Farklı marka cihazların (Omron, Beurer, Microlife, Braun, Accu-Chek, Contour P
 ```
 
 Lütfen PR açmadan önce tüm birim testlerinin geçtiğinden emin olun. GitHub Actions CI her PR'da testleri otomatik çalıştırır.
+
+## GitHub Sürümü Yayımlama
+
+1. Hata düzeltmeleri için yama sürümünü (`0.24.1`), yeni özellikler için küçük sürümü (`0.25.0`) artırın. Her yayında `versionCode` değerini bir artırın ve README’deki sürümü güncelleyin.
+2. `./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease` komutuyla testleri çalıştırın ve release APK’sını derleyin. `apksigner verify --print-certs` ile imzayı önceki GitHub APK’sıyla karşılaştırın.
+3. Sürüm commit’ini ve `v` önekli etiketi GitHub’a gönderin. `aile-saglik-v<sürüm>.apk` dosyasını ve sürüm notlarını GitHub Release’e ekleyin. Yayımladıktan sonra `Latest` sayfasında doğru sürümün ve APK’nın göründüğünü kontrol edin.

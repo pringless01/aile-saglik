@@ -3,7 +3,7 @@
 Bu dosya, **Aile Sağlık (`io.github.pringless01.ailesaglik`)** uygulamasını Google Play Console'a yüklerken kullanılacak tüm mağaza metinlerini ve politika beyanı yanıtlarını içerir.
 
 - **Paket Adı (applicationId):** `io.github.pringless01.ailesaglik`
-- **Sürüm:** `0.23.1` (`versionCode = 6`)
+- **Sürüm:** `0.24.0` (`versionCode = 7`)
 - **Gizlilik Politikası URL'si:** `https://github.com/pringless01/aile-saglik/blob/main/PRIVACY_POLICY.md`
 - **Kaynak Kod / Destek URL'si:** `https://github.com/pringless01/aile-saglik`
 - **İkon (512×512 PNG, RGB):** [icon-512.png](icon-512.png)

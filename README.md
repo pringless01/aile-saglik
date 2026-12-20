@@ -22,7 +22,7 @@ Büyüklerimiz her gün tansiyon ve kan şekeri ölçüyor; ancak bu değerleri 
 - **Otomatik Ekran Algılama & Fotoğrafsız Okuma (On-Device OCR):** Tansiyon veya şeker cihazının ekranını çerçeveye tutun; uygulama cihaz üzerinde tamamen çevrimdışı (CameraX + 7-Segment + ML Kit) olarak 2.5 sn kayan pencerede rakamları titreşime dayanıklı şekilde doğrulayıp deklanşöre basmadan otomatik okur.
 - **Sunucusuz Açık Ağ Senkronizasyonu (0 TL):** Kendi sunucunuzu kurmanıza veya hesap açmanıza gerek yok. Veriler ücretsiz açık **Nostr Relay Ağı** üzerinden birden fazla düğüme yedekli olarak iletilir.
 - **Uçtan Uca Gizlilik (AES-256-GCM + BIP-340):** Aile çemberi oluşturulduğunda üretilen 256-bit gizli anahtar yalnızca **QR kod** ile aile üyelerinin cihazlarına aktarılır. Açık ağdaki düğümler sağlık verilerini okuyamaz.
-- **QR Kod ile 2 Saniyede Eşleştirme:** E-posta, şifre veya telefon numarası yok. Bir kişi **Aile Çemberi** oluşturur, diğer aile bireyleri QR kodu tarayarak anında çembere katılır.
+- **QR veya Davet Koduyla Eşleştirme:** Yakındaki aile üyeleri QR kodu tarayabilir. Uzaktaki üyeler, mesajla gönderilen tek kullanımlık davet kodunu uygulamaya yapıştırabilir. Kod 10 dakika geçerlidir ve eşleştirme sırasında davet ekranı açık kalmalıdır.
 - **Çoklu Grup & Karşılıklı Paylaşım:** WhatsApp grupları gibi birden fazla aile grubu oluşturabilir; üyeler her grupta birbirinin ölçümlerini takip edip kendi ölçümlerini paylaşabilir.
 - **Uygulama İçi Güncelleme (GitHub Releases):** Yeni sürümler uygulama içinden kontrol edilip yerel veriler korunarak doğrudan indirilebilir.
 - **Anlık Bildirimler & Kritik Eşik Uyarıları:** Yeni ölçüm girildiğinde aile bireylerine anlık bildirim gider; kritik yüksek/düşük değerlerde yüksek öncelikli uyarı gösterilir.
@@ -104,7 +104,7 @@ Katkı rehberi için [CONTRIBUTING.md](CONTRIBUTING.md) dosyasına göz atabilir
 
 - **Gizlilik Politikası / Privacy Policy:** [PRIVACY_POLICY.md](PRIVACY_POLICY.md)
 - **Google Play Yayın Rehberi & Mağaza Metinleri:** [store-listing/PLAY_STORE_LISTING.md](store-listing/PLAY_STORE_LISTING.md)
-- **Sürüm / Release:** `v0.23.1` (`io.github.pringless01.ailesaglik`, imzalı R8 APK & AAB, 4 sekmeli Material 3 arayüz, uygulama içi güncelleme & çoklu grup desteği)
+- **Sürüm / Release:** `v0.24.0` (`io.github.pringless01.ailesaglik`, imzalı APK, uzaktan davet koduyla aile eşleştirmesi)
 - **Lisans / License:** Bu proje [MIT Lisansı](LICENSE) ile lisanslanmıştır (`Copyright © 2026 Musa Su`).
 
 > **Tıbbi Uyarı / Medical Disclaimer:** Bu uygulama yalnızca kişisel/aile içi ölçüm kaydı ve takibi içindir; tıbbi tanı veya tedavi yerine geçmez.
