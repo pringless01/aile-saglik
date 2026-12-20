@@ -220,4 +220,18 @@
     <string name="settings_start_history">History Feed</string>
     <string name="settings_auto_capture_title">Automatic Camera Capture</string>
     <string name="settings_auto_capture_desc">Captures automatically when monitor digits stabilize.</string>
+    <string name="circle_create_code">Create invite code</string>
+    <string name="circle_join_code">Join with an invite code</string>
+    <string name="circle_code_label">Invite code</string>
+    <string name="circle_code_offer_hint">The code works once and expires in 10 minutes. Send it only to the person you want to invite. Keep this screen open until they join.</string>
+    <string name="circle_code_copy">Copy code</string>
+    <string name="circle_code_copied">Code copied</string>
+    <string name="circle_code_paste">Paste from clipboard</string>
+    <string name="circle_code_join">Join</string>
+    <string name="circle_code_joining">Connecting…</string>
+    <string name="circle_code_sent">The invitation was sent.</string>
+    <string name="circle_code_expired">The invite code expired. Create a new one.</string>
+    <string name="circle_code_invalid">Invalid invite code.</string>
+    <string name="circle_code_join_failed">The invitation could not be received. Ask the inviter to keep the code screen open or send a new code.</string>
+    <string name="circle_code_offer_failed">Delivery could not be confirmed. Create a new code if needed.</string>
 </resources>

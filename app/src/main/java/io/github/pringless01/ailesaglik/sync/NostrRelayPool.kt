@@ -204,9 +204,11 @@ class NostrRelayPool(
             tempSockets.add(ws)
         }
 
-        val ok = withTimeoutOrNull(timeoutMs) { result.await() } ?: false
-        tempSockets.forEach { runCatching { it.close(1000, "Done") } }
-        return ok
+        return try {
+            withTimeoutOrNull(timeoutMs) { result.await() } ?: false
+        } finally {
+            tempSockets.forEach { it.close(1000, "Done") }
+        }
     }
 
     suspend fun fetchOnce(

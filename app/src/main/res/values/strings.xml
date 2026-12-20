@@ -220,4 +220,18 @@
     <string name="settings_start_history">Takip Paneli</string>
     <string name="settings_auto_capture_title">Kamerada Otomatik Çekim</string>
     <string name="settings_auto_capture_desc">Ekran net okunduğunda tuşa basmadan otomatik yakalar.</string>
+    <string name="circle_create_code">Davet kodu oluştur</string>
+    <string name="circle_join_code">Davet koduyla katıl</string>
+    <string name="circle_code_label">Davet kodu</string>
+    <string name="circle_code_offer_hint">Kod tek kullanımlıktır ve 10 dakika geçerlidir. Yalnızca davet edeceğiniz kişiye gönderin. O kişi katılana kadar bu ekranı açık tutun.</string>
+    <string name="circle_code_copy">Kodu kopyala</string>
+    <string name="circle_code_copied">Kod kopyalandı</string>
+    <string name="circle_code_paste">Panodan yapıştır</string>
+    <string name="circle_code_join">Katıl</string>
+    <string name="circle_code_joining">Bağlanılıyor…</string>
+    <string name="circle_code_sent">Davet alıcıya gönderildi.</string>
+    <string name="circle_code_expired">Davet kodunun süresi doldu. Yeni bir kod oluşturun.</string>
+    <string name="circle_code_invalid">Geçersiz davet kodu.</string>
+    <string name="circle_code_join_failed">Daveti alamadık. Davet eden kişinin kod ekranı açık olmalı. Gerekirse yeni bir kod isteyin.</string>
+    <string name="circle_code_offer_failed">Davet teslimi doğrulanamadı. Gerekirse yeni bir kod oluşturun.</string>
 </resources>

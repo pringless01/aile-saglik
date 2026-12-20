@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.util.UUID
 
@@ -33,6 +34,7 @@ class FamilySyncRepository(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var incomingCollectorJob: Job? = null
+    private val remoteInvite = RemoteCircleInvite()
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -211,6 +213,21 @@ class FamilySyncRepository(
         val invite = CircleCrypto.parseInviteUri(rawQr)
             ?: return Result.failure(IllegalArgumentException("Geçersiz Aile Çemberi QR kodu"))
 
+        return Result.success(joinFamilyCircle(invite))
+    }
+
+    internal suspend fun offerRemoteInvite(circleId: String, onCode: (String) -> Unit): RemoteInviteStatus =
+        withContext(Dispatchers.IO) {
+            val circle = healthDao.getCircleById(circleId) ?: return@withContext RemoteInviteStatus.UNAVAILABLE
+            val uri = buildInviteUri(circle)
+            if (CircleCrypto.parseInviteUri(uri) == null) return@withContext RemoteInviteStatus.UNAVAILABLE
+            remoteInvite.offer(uri) { code -> withContext(Dispatchers.Main.immediate) { onCode(code) } }
+        }
+
+    internal suspend fun joinFamilyCircleFromCode(code: String): FamilyCircleEntity =
+        withContext(Dispatchers.IO) { joinFamilyCircle(remoteInvite.redeem(code)) }
+
+    private suspend fun joinFamilyCircle(invite: CircleInvite): FamilyCircleEntity {
         ensureIdentity()
         val existing = healthDao.getCircleById(invite.circleId)
         val hadNoCircles = healthDao.getAllCircles().isEmpty()
@@ -234,7 +251,7 @@ class FamilySyncRepository(
         }
         SyncWorker.schedulePeriodicSync(context)
         scope.launch { pushPendingMeasurements(healthDao.getAllCircles()) }
-        return Result.success(circle)
+        return circle
     }
 
     suspend fun leaveFamilyCircle(circleId: String? = null) {

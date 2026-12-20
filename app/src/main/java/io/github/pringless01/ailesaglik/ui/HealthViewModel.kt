@@ -23,6 +23,7 @@ import io.github.pringless01.ailesaglik.ocr.OcrConfidence
 import io.github.pringless01.ailesaglik.ocr.ParsedMeasurementResult
 import io.github.pringless01.ailesaglik.sync.FamilySyncRepository
 import io.github.pringless01.ailesaglik.sync.RelayPoolStatus
+import io.github.pringless01.ailesaglik.sync.RemoteInviteStatus
 import io.github.pringless01.ailesaglik.update.AppUpdateManager
 import io.github.pringless01.ailesaglik.update.ReleaseUpdateInfo
 import io.github.pringless01.ailesaglik.update.UpdateUiState
@@ -452,6 +453,14 @@ class HealthViewModel(
             _feedbackMessage.value = null
             onCleared()
         }
+    }
+
+    internal suspend fun offerRemoteInvite(circleId: String, onCode: (String) -> Unit): RemoteInviteStatus =
+        repository.offerRemoteInvite(circleId, onCode)
+
+    internal suspend fun joinCircleFromCode(code: String) {
+        val circle = repository.joinFamilyCircleFromCode(code)
+        _feedbackMessage.value = "${circle.circleName} grubuna katıldınız"
     }
 
     fun buildInviteUri(circle: FamilyCircleEntity): String =

@@ -332,6 +332,8 @@ fun HomeScreen(
                     liveSyncEnabled = profile?.liveSyncEnabled ?: true,
                     isSyncing = isSyncing,
                     buildInviteUri = viewModel::buildInviteUri,
+                    offerRemoteInvite = viewModel::offerRemoteInvite,
+                    joinFromCode = viewModel::joinCircleFromCode,
                     onSelectCircle = viewModel::selectCircle,
                     onCreateCircle = viewModel::createCircle,
                     onLeaveCircle = viewModel::leaveCircle,

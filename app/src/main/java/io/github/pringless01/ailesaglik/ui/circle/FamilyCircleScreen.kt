@@ -74,6 +74,7 @@ import io.github.pringless01.ailesaglik.data.local.FamilyCircleEntity
 import io.github.pringless01.ailesaglik.sync.QrCodeGenerator
 import io.github.pringless01.ailesaglik.sync.RelayPoolStatus
 import io.github.pringless01.ailesaglik.sync.RelayState
+import io.github.pringless01.ailesaglik.sync.RemoteInviteStatus
 import io.github.pringless01.ailesaglik.ui.HealthViewModel
 import io.github.pringless01.ailesaglik.ui.theme.SeverityNormalBg
 import io.github.pringless01.ailesaglik.ui.theme.SeverityNormalFg
@@ -113,6 +114,8 @@ fun FamilyCircleScreen(
             liveSyncEnabled = profile?.liveSyncEnabled ?: true,
             isSyncing = isSyncing,
             buildInviteUri = viewModel::buildInviteUri,
+            offerRemoteInvite = viewModel::offerRemoteInvite,
+            joinFromCode = viewModel::joinCircleFromCode,
             onSelectCircle = viewModel::selectCircle,
             onCreateCircle = viewModel::createCircle,
             onLeaveCircle = viewModel::leaveCircle,
@@ -132,6 +135,8 @@ internal fun FamilyCircleContent(
     liveSyncEnabled: Boolean,
     isSyncing: Boolean,
     buildInviteUri: (FamilyCircleEntity) -> String,
+    offerRemoteInvite: suspend (String, (String) -> Unit) -> RemoteInviteStatus,
+    joinFromCode: suspend (String) -> Unit,
     onSelectCircle: (String) -> Unit,
     onCreateCircle: (String) -> Unit,
     onLeaveCircle: (String) -> Unit,
@@ -142,6 +147,8 @@ internal fun FamilyCircleContent(
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
     var newCircleName by rememberSaveable { mutableStateOf("") }
     var qrDialogCircle by remember { mutableStateOf<FamilyCircleEntity?>(null) }
+    var remoteInviteCircleId by remember { mutableStateOf<String?>(null) }
+    var showJoinCode by remember { mutableStateOf(false) }
     var circleToLeave by remember { mutableStateOf<FamilyCircleEntity?>(null) }
     var showRelayNodes by rememberSaveable { mutableStateOf(false) }
 
@@ -198,7 +205,15 @@ internal fun FamilyCircleContent(
         )
     }
 
-    // Invite QR Dialog (keeps main list super clean and scannable)
+    val remoteInviteCircle = allCircles.firstOrNull { it.circleId == remoteInviteCircleId }
+    if (remoteInviteCircle != null) {
+        OfferInviteCodeDialog(remoteInviteCircle, offerRemoteInvite) { remoteInviteCircleId = null }
+    }
+    if (showJoinCode) {
+        JoinInviteCodeDialog(joinFromCode) { showJoinCode = false }
+    }
+
+    // Invite QR Dialog
     val qrTarget = qrDialogCircle
     if (qrTarget != null) {
         val inviteUri = remember(qrTarget) { buildInviteUri(qrTarget) }
@@ -337,6 +352,13 @@ internal fun FamilyCircleContent(
                 Spacer(Modifier.width(6.dp))
                 Text(text = stringResource(R.string.circle_new_group_btn), fontWeight = FontWeight.Bold, maxLines = 1)
             }
+        }
+
+        OutlinedButton(
+            onClick = { showJoinCode = true },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.circle_join_code))
         }
 
         if (allCircles.isEmpty()) {
@@ -505,6 +527,12 @@ internal fun FamilyCircleContent(
                             ) {
                                 Text(stringResource(R.string.circle_leave), fontWeight = FontWeight.SemiBold)
                             }
+                        }
+                        OutlinedButton(
+                            onClick = { remoteInviteCircleId = item.circleId },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(stringResource(R.string.circle_create_code))
                         }
                     }
                 }
