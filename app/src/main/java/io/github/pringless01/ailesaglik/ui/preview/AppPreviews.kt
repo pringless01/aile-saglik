@@ -231,7 +231,7 @@ fun AboutLegalPreview() {
     MyApplicationTheme(darkTheme = false) {
         Surface(color = MaterialTheme.colorScheme.background) {
             SettingsAndAboutContent(
-                versionName = "0.23.0",
+                versionName = "0.23.1",
                 applicationId = "io.github.pringless01.ailesaglik",
                 memberName = "Musa",
                 elderModeDefault = false,
