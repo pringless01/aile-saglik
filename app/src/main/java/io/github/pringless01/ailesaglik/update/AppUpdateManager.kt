@@ -3,6 +3,7 @@ package io.github.pringless01.ailesaglik.update
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
@@ -204,6 +205,15 @@ class AppUpdateManager(
                 return@withContext
             }
 
+            if (hasSignatureMismatch(apkFile.absolutePath)) {
+                apkFile.delete()
+                _state.value = UpdateUiState.Error(
+                    message = "Cihazdaki uygulama farklı bir geliştirici (debug) imzasıyla kurulmuş. Tek seferlik mevcut uygulamayı kaldırıp GitHub APK'sını kurun; sonraki güncellemeler verileriniz silinmeden otomatik kurulacaktır.",
+                    fallbackUrl = info.htmlUrl.ifBlank { RELEASES_PAGE_URL }
+                )
+                return@withContext
+            }
+
             withContext(Dispatchers.Main) {
                 promptInstall(info, apkFile)
             }
@@ -340,6 +350,52 @@ class AppUpdateManager(
             apkSizeBytes = sizeBytes,
             htmlUrl = htmlUrl
         )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun hasSignatureMismatch(apkPath: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
+        return runCatching {
+            val pm = context.packageManager
+            val flags = PackageManager.GET_SIGNING_CERTIFICATES
+            val installedInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageInfo(
+                    context.packageName,
+                    PackageManager.PackageInfoFlags.of(flags.toLong())
+                )
+            } else {
+                pm.getPackageInfo(context.packageName, flags)
+            }
+            val archiveInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageArchiveInfo(
+                    apkPath,
+                    PackageManager.PackageInfoFlags.of(flags.toLong())
+                )
+            } else {
+                pm.getPackageArchiveInfo(apkPath, flags)
+            }
+
+            val installedSigning = installedInfo.signingInfo ?: return false
+            val archiveSigning = archiveInfo?.signingInfo ?: return false
+
+            val installedSigners = if (installedSigning.hasMultipleSigners()) {
+                installedSigning.apkContentsSigners
+            } else {
+                installedSigning.signingCertificateHistory
+            }?.map { it.toCharsString() }?.toSet().orEmpty()
+
+            val archiveSigners = if (archiveSigning.hasMultipleSigners()) {
+                archiveSigning.apkContentsSigners
+            } else {
+                archiveSigning.signingCertificateHistory
+            }?.map { it.toCharsString() }?.toSet().orEmpty()
+
+            if (installedSigners.isEmpty() || archiveSigners.isEmpty()) {
+                false
+            } else {
+                installedSigners.intersect(archiveSigners).isEmpty()
+            }
+        }.getOrDefault(false)
     }
 
     companion object {
