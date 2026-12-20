@@ -157,6 +157,85 @@ class DeviceOcrEngine {
         }
     }
 
+    /**
+     * Lightweight hybrid live-viewfinder OCR combining dual-polarity pure-Kotlin 7-segment
+     * recognition with a single fast ML Kit pass on the downsampled guide-box gray image.
+     */
+    suspend fun recognizeLiveGuideFrame(
+        gray: GrayImage,
+        type: MeasurementType
+    ): LiveFrameOcrOutcome = withContext(Dispatchers.Default) {
+        val quality = LcdPixelPipeline.analyzeQuality(gray)
+        if (quality.isTooDark || quality.sharpnessScore < 5.5) {
+            return@withContext LiveFrameOcrOutcome(quality = quality, parsed = null)
+        }
+
+        val enhancedGray = LcdPixelPipeline.stretchContrast(gray)
+        val passBlocks = mutableListOf<Pair<OcrSource, List<OcrTextBlock>>>()
+        val globalTextParts = mutableListOf<String>()
+
+        val darkOnLight = LcdPixelPipeline.morphologicalClose(
+            LcdPixelPipeline.adaptiveThreshold(enhancedGray, invert = false)
+        )
+        val lightOnDark = LcdPixelPipeline.morphologicalClose(
+            LcdPixelPipeline.adaptiveThreshold(enhancedGray, invert = true)
+        )
+
+        val segDarkBlocks = SevenSegmentRecognizer.recognize(darkOnLight)
+        if (segDarkBlocks.isNotEmpty()) {
+            passBlocks.add(OcrSource.SEVEN_SEGMENT to segDarkBlocks)
+            globalTextParts.add(segDarkBlocks.joinToString(" ") { it.text })
+        }
+        val segLightBlocks = SevenSegmentRecognizer.recognize(lightOnDark)
+        if (segLightBlocks.isNotEmpty()) {
+            passBlocks.add(OcrSource.SEVEN_SEGMENT to segLightBlocks)
+            globalTextParts.add(segLightBlocks.joinToString(" ") { it.text })
+        }
+
+        var grayBmp: Bitmap? = null
+        try {
+            grayBmp = LcdImagePreprocessor.grayImageToBitmap(enhancedGray)
+            val mlBlocks = runMlKit(grayBmp)
+            if (mlBlocks.isNotEmpty()) {
+                passBlocks.add(OcrSource.ML_KIT to mlBlocks)
+                globalTextParts.add(mlBlocks.joinToString("\n") { it.text })
+            }
+        } finally {
+            if (grayBmp != null && !grayBmp.isRecycled) {
+                grayBmp.recycle()
+            }
+        }
+
+        if (passBlocks.isEmpty()) {
+            return@withContext LiveFrameOcrOutcome(quality = quality, parsed = null)
+        }
+
+        val finalGlobalText = globalTextParts.joinToString("\n").trim()
+        val allPassResults = passBlocks.map { (_, blocks) ->
+            MeasurementOcrParser.parse(blocks, type, globalKeywordsText = finalGlobalText)
+        }
+        val decided = MeasurementDecisionEngine.decideConsensus(
+            passResults = allPassResults,
+            globalRawText = finalGlobalText,
+            quality = quality,
+            type = type
+        )
+        val safeIntegers = if (
+            decided.failureReason is OcrFailureReason.OutOfMedicalRange ||
+            decided.failureReason is OcrFailureReason.DeviceErrorCode ||
+            decided.failureReason is OcrFailureReason.MeterExtremeFlag
+        ) {
+            emptyList()
+        } else {
+            MeasurementOcrParser.extractPlausibleLiveNumbers(passBlocks.flatMap { it.second })
+        }
+        LiveFrameOcrOutcome(
+            quality = quality,
+            parsed = decided,
+            observedIntegers = safeIntegers
+        )
+    }
+
     private suspend fun runMlKit(bitmap: Bitmap): List<OcrTextBlock> =
         runCatching { extractBlocks(recognizeText(bitmap)) }.getOrDefault(emptyList())
 

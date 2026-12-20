@@ -61,6 +61,12 @@
     <string name="capture_quality_blurry">Telefonu sabit tutun (bulanık)</string>
     <string name="capture_quality_glare">Parlama var, hafif açı verin</string>
     <string name="capture_quality_dark">Ortam karanlık, flaşı açın</string>
+    <string name="capture_auto_on">Otomatik: Açık</string>
+    <string name="capture_auto_off">Otomatik: Kapalı</string>
+    <string name="capture_auto_searching">Ekranı çerçeveye tutun — otomatik çekilecek</string>
+    <string name="capture_auto_locking">Algılandı (%1$s) — Sabit tutun…</string>
+    <string name="capture_auto_capturing">Net okundu (%1$s) — Çekiliyor…</string>
+    <string name="capture_take_photo_now">ŞİMDİ ÇEK</string>
     <string name="confirm_title">Ölçümü Onayla</string>
     <string name="confirm_ocr_high">Değerler otomatik okundu. Lütfen kontrol edin.</string>
     <string name="confirm_ocr_high_consensus">Değerler %1$d farklı kontrolden aynı şekilde okundu.</string>

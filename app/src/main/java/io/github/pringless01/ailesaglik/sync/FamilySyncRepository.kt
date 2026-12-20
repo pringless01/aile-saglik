@@ -56,6 +56,10 @@ class FamilySyncRepository(
         prefs.setElderMode(enabled)
     }
 
+    suspend fun setAutoCaptureEnabled(enabled: Boolean) {
+        prefs.setAutoCaptureEnabled(enabled)
+    }
+
     suspend fun setLiveSyncEnabled(enabled: Boolean) {
         prefs.setLiveSyncEnabled(enabled)
         val circle = healthDao.getActiveCircle()

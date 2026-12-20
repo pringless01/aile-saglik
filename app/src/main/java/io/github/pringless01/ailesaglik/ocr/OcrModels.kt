@@ -71,6 +71,7 @@ data class ParsedMeasurementResult(
     val alternatives: List<AlternativeReading> = emptyList(),
     val failureReason: OcrFailureReason? = null,
     val consensusCount: Int = 1,
+    val hasCrossEngineConsensus: Boolean = false,
     val detectedLayoutSchema: String? = null,
     val source: OcrSource = OcrSource.ML_KIT
 ) {
@@ -94,3 +95,9 @@ data class ParsedMeasurementResult(
         }
     }
 }
+
+data class LiveFrameOcrOutcome(
+    val quality: LcdQualityReport,
+    val parsed: ParsedMeasurementResult?,
+    val observedIntegers: List<Int> = emptyList()
+)

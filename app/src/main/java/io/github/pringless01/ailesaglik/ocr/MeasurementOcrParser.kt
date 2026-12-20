@@ -20,6 +20,8 @@ object MeasurementOcrParser {
     private val ANY_NUMBER_REGEX = Regex("""\b(\d{1,3})\b""")
     private val ERROR_CODE_REGEX = Regex("""\b(ERR\s*\d?|E[1-5]|ER\d|BAT|LO\s*BAT)\b""", RegexOption.IGNORE_CASE)
     private val NON_MEDICAL_UNIT_REGEX = Regex("""(°C|℃|°F|\bFAN\b|\bCOOL\b|\bHEAT\b|\bAUTO\b|\bDRY\b|\bSWING\b)""", RegexOption.IGNORE_CASE)
+    private val HVAC_THERMOSTAT_REGEX = Regex("""(°C|℃|°F|\bFAN\b|\bCOOL\b|\bHEAT\b|\bSWING\b)""", RegexOption.IGNORE_CASE)
+    private val MEDICAL_UNIT_HINT_REGEX = Regex("""(\bmmHg\b|\bkPa\b|\bmg/dL\b|\bmmol\b|\bSYS\b|\bDIA\b)""", RegexOption.IGNORE_CASE)
 
     private val SYS_KEYWORDS = listOf("SYS", "SYSTOLIC", "BUYUK", "BÜYÜK", "MAX")
     private val DIA_KEYWORDS = listOf("DIA", "DIASTOLIC", "KUCUK", "KÜÇÜK", "MIN")
@@ -44,6 +46,20 @@ object MeasurementOcrParser {
         val centerX: Float,
         val height: Float
     )
+
+    /**
+     * Extracts height-dominant medical-range integers from a single live viewfinder frame
+     * so partial row reads during hand tremor still accumulate consensus votes.
+     */
+    fun extractPlausibleLiveNumbers(blocks: List<OcrTextBlock>): List<Int> {
+        val candidates = extractNumericCandidates(blocks)
+        if (candidates.isEmpty()) return emptyList()
+        val maxHeight = candidates.maxOf { it.height }.coerceAtLeast(1f)
+        return candidates
+            .filter { it.height >= maxHeight * 0.28f && it.value in 35..260 }
+            .map { it.value }
+            .distinct()
+    }
 
     fun parse(
         blocks: List<OcrTextBlock>,
@@ -83,6 +99,18 @@ object MeasurementOcrParser {
         combinedText: String,
         dominantSource: OcrSource
     ): ParsedMeasurementResult {
+        if (HVAC_THERMOSTAT_REGEX.containsMatchIn(combinedText) &&
+            !MEDICAL_UNIT_HINT_REGEX.containsMatchIn(combinedText)
+        ) {
+            return ParsedMeasurementResult(
+                type = MeasurementType.BLOOD_PRESSURE,
+                confidence = OcrConfidence.LOW,
+                rawText = rawText,
+                failureReason = diagnoseFailure(blocks, combinedText, MeasurementType.BLOOD_PRESSURE),
+                source = dominantSource
+            )
+        }
+
         // Pre-check explicit error screen when there are no strong BP pairs
         val errorMatch = ERROR_CODE_REGEX.find(combinedText)
 
@@ -318,6 +346,18 @@ object MeasurementOcrParser {
         combinedText: String,
         dominantSource: OcrSource
     ): ParsedMeasurementResult {
+        if (HVAC_THERMOSTAT_REGEX.containsMatchIn(combinedText) &&
+            !MEDICAL_UNIT_HINT_REGEX.containsMatchIn(combinedText)
+        ) {
+            return ParsedMeasurementResult(
+                type = MeasurementType.BLOOD_GLUCOSE,
+                confidence = OcrConfidence.LOW,
+                rawText = rawText,
+                failureReason = diagnoseFailure(blocks, combinedText, MeasurementType.BLOOD_GLUCOSE),
+                source = dominantSource
+            )
+        }
+
         val specialWarnings = mutableListOf<PlausibilityWarning>()
         val upperCombined = combinedText.uppercase()
 

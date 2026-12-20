@@ -236,6 +236,21 @@ class MeasurementOcrParserTest {
     }
 
     @Test
+    fun parseBloodGlucose_acRemoteCelsiusScreen_rejectsAsOutOfMedicalRange() {
+        val blocks = listOf(
+            OcrTextBlock(text = "24", centerY = 180f, centerX = 200f, height = 120f, width = 140f),
+            OcrTextBlock(text = "°C", centerY = 160f, centerX = 290f, height = 38f, width = 55f),
+            OcrTextBlock(text = "COOL", centerY = 80f, centerX = 120f, height = 28f, width = 90f)
+        )
+
+        val result = MeasurementOcrParser.parse(blocks, MeasurementType.BLOOD_GLUCOSE)
+
+        assertThat(result.confidence).isEqualTo(OcrConfidence.LOW)
+        assertThat(result.glucoseMgDl).isNull()
+        assertThat(result.failureReason).isInstanceOf(OcrFailureReason.OutOfMedicalRange::class.java)
+    }
+
+    @Test
     fun parseEmptyBlocks_returnsLowConfidence() {
         val result = MeasurementOcrParser.parse(emptyList(), MeasurementType.BLOOD_PRESSURE)
 

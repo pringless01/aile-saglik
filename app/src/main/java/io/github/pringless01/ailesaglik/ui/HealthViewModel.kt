@@ -11,16 +11,16 @@ import io.github.pringless01.ailesaglik.data.local.MeasurementEntity
 import io.github.pringless01.ailesaglik.data.model.GlucoseContext
 import io.github.pringless01.ailesaglik.data.model.MeasurementType
 import io.github.pringless01.ailesaglik.data.model.UserProfile
+import io.github.pringless01.ailesaglik.ocr.AutoCapturePhase
+import io.github.pringless01.ailesaglik.ocr.AutoCaptureTracker
+import io.github.pringless01.ailesaglik.ocr.AutoCaptureUiState
 import io.github.pringless01.ailesaglik.ocr.DeviceOcrEngine
 import io.github.pringless01.ailesaglik.ocr.GrayImage
 import io.github.pringless01.ailesaglik.ocr.LcdImagePreprocessor
-import io.github.pringless01.ailesaglik.ocr.LcdPixelPipeline
-import io.github.pringless01.ailesaglik.ocr.LcdPolarity
 import io.github.pringless01.ailesaglik.ocr.LcdQualityReport
-import io.github.pringless01.ailesaglik.ocr.MeasurementOcrParser
+import io.github.pringless01.ailesaglik.ocr.MeasurementDecisionEngine
 import io.github.pringless01.ailesaglik.ocr.OcrConfidence
 import io.github.pringless01.ailesaglik.ocr.ParsedMeasurementResult
-import io.github.pringless01.ailesaglik.ocr.SevenSegmentRecognizer
 import io.github.pringless01.ailesaglik.sync.FamilySyncRepository
 import io.github.pringless01.ailesaglik.sync.RelayPoolStatus
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -68,6 +70,10 @@ class HealthViewModel(
     private val _isAnalyzingPhoto = MutableStateFlow(false)
     val isAnalyzingPhoto: StateFlow<Boolean> = _isAnalyzingPhoto.asStateFlow()
 
+    private val autoCaptureTracker = AutoCaptureTracker()
+    private val _autoCaptureState = MutableStateFlow(AutoCaptureUiState())
+    val autoCaptureState: StateFlow<AutoCaptureUiState> = _autoCaptureState.asStateFlow()
+
     private val _liveQualityReport = MutableStateFlow<LcdQualityReport?>(null)
     val liveQualityReport: StateFlow<LcdQualityReport?> = _liveQualityReport.asStateFlow()
 
@@ -87,6 +93,14 @@ class HealthViewModel(
             repository.ensureIdentity()
             repository.startLiveSession()
         }
+        viewModelScope.launch {
+            repository.userProfile
+                .map { it.autoCaptureEnabled }
+                .distinctUntilChanged()
+                .collect { enabled ->
+                    _autoCaptureState.value = autoCaptureTracker.setEnabled(enabled)
+                }
+        }
     }
 
     fun selectMemberFilter(authorName: String?) {
@@ -104,7 +118,21 @@ class HealthViewModel(
         _liveQualityReport.value = null
     }
 
+    fun resetCaptureSession() {
+        clearLivePreReads()
+        _autoCaptureState.value = autoCaptureTracker.reset()
+    }
+
+    fun setAutoCaptureEnabled(enabled: Boolean) {
+        _autoCaptureState.value = autoCaptureTracker.setEnabled(enabled)
+        viewModelScope.launch {
+            repository.setAutoCaptureEnabled(enabled)
+        }
+    }
+
     fun onLiveFrameAnalyzed(gray: GrayImage, type: MeasurementType) {
+        if (_isAnalyzingPhoto.value) return
+        if (_autoCaptureState.value.phase == AutoCapturePhase.TRIGGERED) return
         val now = System.currentTimeMillis()
         if (now - lastLiveAnalyzeMs.get() < LIVE_THROTTLE_MS) return
         if (!isLiveFrameRunning.compareAndSet(false, true)) return
@@ -112,30 +140,59 @@ class HealthViewModel(
 
         viewModelScope.launch(Dispatchers.Default) {
             try {
-                val report = LcdPixelPipeline.analyzeQuality(gray)
-                _liveQualityReport.value = report
+                val outcome = ocrEngine.recognizeLiveGuideFrame(gray, type)
+                _liveQualityReport.value = outcome.quality
 
-                if (!report.isBlurry && !report.isTooDark) {
-                    val invert = report.detectedPolarity == LcdPolarity.LIGHT_ON_DARK
-                    val binary = LcdPixelPipeline.morphologicalClose(
-                        LcdPixelPipeline.adaptiveThreshold(gray, invert = invert)
-                    )
-                    val blocks = SevenSegmentRecognizer.recognize(binary)
-                    if (blocks.isNotEmpty()) {
-                        val parsed = MeasurementOcrParser.parse(blocks, type)
-                        if (parsed.confidence != OcrConfidence.LOW) {
-                            synchronized(liveBufferLock) {
-                                livePreReadBuffer.addLast(parsed)
-                                while (livePreReadBuffer.size > MAX_LIVE_SNAPSHOTS) {
-                                    livePreReadBuffer.removeFirst()
-                                }
-                            }
+                val parsed = outcome.parsed
+                if (parsed != null && parsed.confidence != OcrConfidence.LOW) {
+                    synchronized(liveBufferLock) {
+                        livePreReadBuffer.addLast(parsed)
+                        while (livePreReadBuffer.size > MAX_LIVE_SNAPSHOTS) {
+                            livePreReadBuffer.removeFirst()
                         }
                     }
+                }
+
+                if (!_isAnalyzingPhoto.value) {
+                    val nextState = autoCaptureTracker.onFrame(
+                        quality = outcome.quality,
+                        parsed = parsed,
+                        observedIntegers = outcome.observedIntegers,
+                        nowMs = System.currentTimeMillis()
+                    )
+                    if (nextState.phase == AutoCapturePhase.TRIGGERED && nextState.lockedResult != null) {
+                        _pendingOcrResult.value = nextState.lockedResult
+                    }
+                    _autoCaptureState.value = nextState
                 }
             } finally {
                 isLiveFrameRunning.set(false)
             }
+        }
+    }
+
+    fun completeFromLockedLiveSnapshotsOrError(
+        type: MeasurementType,
+        errorMessage: String?,
+        onComplete: () -> Unit
+    ) {
+        val snapshots = consumeLiveSnapshots()
+        if (snapshots.isNotEmpty()) {
+            val decided = MeasurementDecisionEngine.decideConsensus(
+                passResults = snapshots,
+                globalRawText = snapshots.joinToString("\n") { it.rawText },
+                quality = _liveQualityReport.value,
+                type = type
+            )
+            if (decided.confidence != OcrConfidence.LOW) {
+                _pendingOcrResult.value = decided
+                onComplete()
+                return
+            }
+        }
+        _autoCaptureState.value = autoCaptureTracker.reset()
+        if (!errorMessage.isNullOrBlank()) {
+            _feedbackMessage.value = errorMessage
         }
     }
 
@@ -331,7 +388,7 @@ class HealthViewModel(
     }
 
     companion object {
-        private const val LIVE_THROTTLE_MS = 550L
-        private const val MAX_LIVE_SNAPSHOTS = 3
+        private const val LIVE_THROTTLE_MS = 120L
+        private const val MAX_LIVE_SNAPSHOTS = 6
     }
 }

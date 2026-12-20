@@ -135,6 +135,58 @@ object LcdPixelPipeline {
     }
 
     /**
+     * Expands low-contrast reflective LCD dynamic range using 2nd..98th percentile stretching
+     * computed over the central 80% region of the image.
+     */
+    fun stretchContrast(gray: GrayImage): GrayImage {
+        val w = gray.width
+        val h = gray.height
+        val pixels = gray.pixels
+        val xStart = (w * 0.10f).toInt().coerceIn(0, w - 1)
+        val xEnd = (w * 0.90f).toInt().coerceIn(xStart + 1, w)
+        val yStart = (h * 0.10f).toInt().coerceIn(0, h - 1)
+        val yEnd = (h * 0.90f).toInt().coerceIn(yStart + 1, h)
+
+        val histogram = IntArray(256)
+        var total = 0
+        for (y in yStart until yEnd) {
+            val rowOff = y * w
+            for (x in xStart until xEnd) {
+                histogram[pixels[rowOff + x].coerceIn(0, 255)]++
+                total++
+            }
+        }
+        if (total == 0) return gray
+
+        val loTarget = (total * 0.02).toInt()
+        val hiTarget = (total * 0.98).toInt()
+        var cumulative = 0
+        var lo = 0
+        var hi = 255
+        var foundLo = false
+        for (i in 0..255) {
+            cumulative += histogram[i]
+            if (!foundLo && cumulative >= loTarget) {
+                lo = i
+                foundLo = true
+            }
+            if (cumulative >= hiTarget) {
+                hi = i
+                break
+            }
+        }
+
+        val span = hi - lo
+        if (span < 18) return gray
+
+        val out = IntArray(pixels.size)
+        for (i in pixels.indices) {
+            out[i] = ((pixels[i] - lo) * 255 / span).coerceIn(0, 255)
+        }
+        return GrayImage(w, h, out)
+    }
+
+    /**
      * Bradley-Roth style adaptive thresholding using a 1-indexed integral image in O(W*H).
      */
     fun adaptiveThreshold(

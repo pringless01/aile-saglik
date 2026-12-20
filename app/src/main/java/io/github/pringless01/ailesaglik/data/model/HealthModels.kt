@@ -49,6 +49,7 @@ data class UserProfile(
     val nostrPublicKeyHex: String = "",
     val elderModeEnabled: Boolean = true,
     val liveSyncEnabled: Boolean = true,
+    val autoCaptureEnabled: Boolean = true,
     val onboardingCompleted: Boolean = false,
     val lastSyncEpochSec: Long = 0L
 )

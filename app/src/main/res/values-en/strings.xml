@@ -61,6 +61,12 @@
     <string name="capture_quality_blurry">Hold steady (image blurry)</string>
     <string name="capture_quality_glare">Heavy glare — tilt slightly</string>
     <string name="capture_quality_dark">Too dark — turn on flash</string>
+    <string name="capture_auto_on">Auto: On</string>
+    <string name="capture_auto_off">Auto: Off</string>
+    <string name="capture_auto_searching">Hold screen in frame — auto-captures when sharp</string>
+    <string name="capture_auto_locking">Detected (%1$s) — Hold steady…</string>
+    <string name="capture_auto_capturing">Locked (%1$s) — Capturing…</string>
+    <string name="capture_take_photo_now">CAPTURE NOW</string>
     <string name="confirm_title">Confirm Reading</string>
     <string name="confirm_ocr_high">Values read automatically. Please verify.</string>
     <string name="confirm_ocr_high_consensus">Values verified consistently across %1$d passes.</string>

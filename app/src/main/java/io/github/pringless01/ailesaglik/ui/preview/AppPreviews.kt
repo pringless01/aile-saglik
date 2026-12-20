@@ -1,9 +1,13 @@
 package io.github.pringless01.ailesaglik.ui.preview
 
 import android.content.res.Configuration
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.pringless01.ailesaglik.data.local.FamilyCircleEntity
 import io.github.pringless01.ailesaglik.data.local.MeasurementEntity
@@ -11,10 +15,15 @@ import io.github.pringless01.ailesaglik.data.model.GlucoseContext
 import io.github.pringless01.ailesaglik.data.model.MeasurementType
 import io.github.pringless01.ailesaglik.data.model.SyncStatus
 import io.github.pringless01.ailesaglik.ocr.AlternativeReading
+import io.github.pringless01.ailesaglik.ocr.AutoCapturePhase
+import io.github.pringless01.ailesaglik.ocr.AutoCaptureUiState
+import io.github.pringless01.ailesaglik.ocr.LcdPolarity
+import io.github.pringless01.ailesaglik.ocr.LcdQualityReport
 import io.github.pringless01.ailesaglik.ocr.OcrConfidence
 import io.github.pringless01.ailesaglik.sync.RelayPoolStatus
 import io.github.pringless01.ailesaglik.sync.RelayState
 import io.github.pringless01.ailesaglik.ui.about.AboutLegalScreen
+import io.github.pringless01.ailesaglik.ui.capture.CaptureViewfinderOverlayContent
 import io.github.pringless01.ailesaglik.ui.capture.ConfirmMeasurementContent
 import io.github.pringless01.ailesaglik.ui.home.ElderHomeContent
 import io.github.pringless01.ailesaglik.ui.home.FamilyDashboardContent
@@ -217,10 +226,48 @@ fun ConfirmAbsurdWarningPreview() {
 fun AboutLegalPreview() {
     MyApplicationTheme(darkTheme = false) {
         AboutLegalScreen(
-            versionName = "1.0.0",
+            versionName = "0.21.0",
             applicationId = "io.github.pringless01.ailesaglik",
             onBack = {},
             onDeleteAllData = {}
         )
+    }
+}
+
+@Preview(name = "Capture Screen - Auto Lock", widthDp = 380, heightDp = 820)
+@Composable
+fun CaptureAutoLockPreview() {
+    MyApplicationTheme(darkTheme = false) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xFF1F2A2A))
+        ) {
+            CaptureViewfinderOverlayContent(
+                type = MeasurementType.BLOOD_PRESSURE,
+                autoCaptureState = AutoCaptureUiState(
+                    enabled = true,
+                    phase = AutoCapturePhase.LOCKING,
+                    progress = 0.67f,
+                    candidateLabel = "128 / 82 (72)"
+                ),
+                liveQuality = LcdQualityReport(
+                    sharpnessScore = 85.0,
+                    glareRatio = 0.02,
+                    meanLuminance = 135.0,
+                    detectedPolarity = LcdPolarity.DARK_ON_LIGHT,
+                    isBlurry = false,
+                    hasHeavyGlare = false,
+                    isTooDark = false
+                ),
+                liveAnalysisSupported = true,
+                isAnalyzing = false,
+                isCaptureInFlight = false,
+                captureError = null,
+                onTakePhoto = {},
+                onPickGallery = {},
+                onManualEntry = {}
+            )
+        }
     }
 }

@@ -19,7 +19,7 @@
 
 Büyüklerimiz her gün tansiyon ve kan şekeri ölçüyor; ancak bu değerleri akılda tutmak, deftere yazmak veya aile bireylerine tek tek haber vermek hem yorucu hem de hataya açık. **Aile Sağlık**, kar amacı gütmeyen ve **hiçbir merkezi sunucu maliyeti gerektirmeyen** açık kaynaklı bir çözüm sunar:
 
-- **Tek Tuşla Fotoğraftan Okuma (On-Device OCR):** Tansiyon veya şeker cihazının ekran fotoğrafını çekin; uygulama cihaz üzerinde tamamen çevrimdışı (CameraX + ML Kit) olarak 7-segment LCD rakamlarını okuyup büyük puntolarla onay ekranına getirir.
+- **Otomatik Ekran Algılama & Fotoğrafsız Okuma (On-Device OCR):** Tansiyon veya şeker cihazının ekranını çerçeveye tutun; uygulama cihaz üzerinde tamamen çevrimdışı (CameraX + 7-Segment + ML Kit) olarak 2.5 sn kayan pencerede rakamları titreşime dayanıklı şekilde doğrulayıp deklanşöre basmadan otomatik okur.
 - **Sunucusuz Açık Ağ Senkronizasyonu (0 TL):** Kendi sunucunuzu kurmanıza veya hesap açmanıza gerek yok. Veriler ücretsiz açık **Nostr Relay Ağı** üzerinden birden fazla düğüme yedekli olarak iletilir.
 - **Uçtan Uca Gizlilik (AES-256-GCM + BIP-340):** Aile çemberi oluşturulduğunda üretilen 256-bit gizli anahtar yalnızca **QR kod** ile aile üyelerinin cihazlarına aktarılır. Açık ağdaki düğümler sağlık verilerini okuyamaz.
 - **QR Kod ile 2 Saniyede Eşleştirme:** E-posta, şifre veya telefon numarası yok. Bir kişi **Aile Çemberi** oluşturur, diğer aile bireyleri QR kodu tarayarak anında çembere katılır.
@@ -102,7 +102,7 @@ Katkı rehberi için [CONTRIBUTING.md](CONTRIBUTING.md) dosyasına göz atabilir
 
 - **Gizlilik Politikası / Privacy Policy:** [PRIVACY_POLICY.md](PRIVACY_POLICY.md)
 - **Google Play Yayın Rehberi & Mağaza Metinleri:** [store-listing/PLAY_STORE_LISTING.md](store-listing/PLAY_STORE_LISTING.md)
-- **Sürüm / Release:** `v1.0.0` (`io.github.pringless01.ailesaglik`, imzalı R8 APK & AAB)
+- **Sürüm / Release:** `v0.21.0` (`io.github.pringless01.ailesaglik`, imzalı R8 APK & AAB)
 - **Lisans / License:** Bu proje [MIT Lisansı](LICENSE) ile lisanslanmıştır (`Copyright © 2026 Musa Su`).
 
 > **Tıbbi Uyarı / Medical Disclaimer:** Bu uygulama yalnızca kişisel/aile içi ölçüm kaydı ve takibi içindir; tıbbi tanı veya tedavi yerine geçmez.

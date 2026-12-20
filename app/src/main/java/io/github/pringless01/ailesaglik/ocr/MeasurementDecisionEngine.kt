@@ -55,6 +55,12 @@ object MeasurementDecisionEngine {
         val winnerEntry = scoredGroups.first()
         var winner = winnerEntry.third
         val consensusCount = winnerEntry.second
+        val winningKey = winner.readingKey()
+        val winningSources = candidates
+            .filter { it.readingKey() == winningKey }
+            .map { it.source }
+            .distinct()
+        val hasCrossEngineConsensus = winningSources.size > 1
 
         // If winning BP reading lacks pulse, fill from any agreeing/supporting pass that extracted pulse
         if (type == MeasurementType.BLOOD_PRESSURE && winner.pulse == null) {
@@ -119,6 +125,7 @@ object MeasurementDecisionEngine {
             warnings = allWarnings,
             alternatives = alternatives,
             consensusCount = consensusCount,
+            hasCrossEngineConsensus = hasCrossEngineConsensus,
             failureReason = null
         )
     }

@@ -29,6 +29,7 @@ class UserPreferencesRepository(
         val NOSTR_PUB_KEY = stringPreferencesKey("nostr_public_key_hex")
         val ELDER_MODE = booleanPreferencesKey("elder_mode_enabled")
         val LIVE_SYNC = booleanPreferencesKey("live_sync_enabled")
+        val AUTO_CAPTURE = booleanPreferencesKey("auto_capture_enabled")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_completed")
         val LAST_SYNC_EPOCH_SEC = longPreferencesKey("last_sync_epoch_sec")
     }
@@ -40,6 +41,7 @@ class UserPreferencesRepository(
             nostrPublicKeyHex = prefs[Keys.NOSTR_PUB_KEY].orEmpty(),
             elderModeEnabled = prefs[Keys.ELDER_MODE] ?: true,
             liveSyncEnabled = prefs[Keys.LIVE_SYNC] ?: true,
+            autoCaptureEnabled = prefs[Keys.AUTO_CAPTURE] ?: true,
             onboardingCompleted = prefs[Keys.ONBOARDING_DONE] ?: false,
             lastSyncEpochSec = prefs[Keys.LAST_SYNC_EPOCH_SEC] ?: 0L
         )
@@ -78,6 +80,12 @@ class UserPreferencesRepository(
     suspend fun setLiveSyncEnabled(enabled: Boolean) {
         context.userPreferencesDataStore.edit { prefs ->
             prefs[Keys.LIVE_SYNC] = enabled
+        }
+    }
+
+    suspend fun setAutoCaptureEnabled(enabled: Boolean) {
+        context.userPreferencesDataStore.edit { prefs ->
+            prefs[Keys.AUTO_CAPTURE] = enabled
         }
     }
 
