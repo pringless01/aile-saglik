@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.content.ContextCompat
 import io.github.pringless01.ailesaglik.HealthApp
 import kotlinx.coroutines.CoroutineScope
@@ -26,14 +27,25 @@ class FamilySyncService : Service() {
         val app = application as HealthApp
         val notification = app.container.notificationHelper.buildForegroundServiceNotification()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                HealthNotificationHelper.SERVICE_NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            )
-        } else {
-            startForeground(HealthNotificationHelper.SERVICE_NOTIFICATION_ID, notification)
+        val promoted = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    HealthNotificationHelper.SERVICE_NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                )
+            } else {
+                startForeground(HealthNotificationHelper.SERVICE_NOTIFICATION_ID, notification)
+            }
+        }.onFailure { err ->
+            // e.g. ForegroundServiceStartNotAllowedException after the daily dataSync quota is used
+            // up (Android 15+), or a background START_STICKY restart. WorkManager keeps syncing.
+            Log.w(TAG, "Could not start foreground sync: ${err.message}")
+        }.isSuccess
+        if (!promoted) {
+            SyncWorker.enqueueImmediateSync(this)
+            stopSelf(startId)
+            return START_NOT_STICKY
         }
 
         serviceScope.launch {
@@ -41,6 +53,16 @@ class FamilySyncService : Service() {
         }
 
         return START_STICKY
+    }
+
+    /**
+     * Android 15+ limits `dataSync` foreground services to ~6 hours per 24h. If we don't stop here
+     * the system crashes the app with ForegroundServiceDidNotStopInTimeException.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        Log.i(TAG, "dataSync foreground time limit reached; falling back to WorkManager")
+        SyncWorker.enqueueImmediateSync(this)
+        stopSelf()
     }
 
     override fun onDestroy() {
@@ -53,6 +75,8 @@ class FamilySyncService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
+        private const val TAG = "FamilySyncService"
+
         fun start(context: Context) {
             val intent = Intent(context, FamilySyncService::class.java)
             runCatching {

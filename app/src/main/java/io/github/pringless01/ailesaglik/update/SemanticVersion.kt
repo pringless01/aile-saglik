@@ -27,6 +27,8 @@ data class SemanticVersion(
     companion object {
         private const val ALLOWED_DOWNLOAD_PREFIX =
             "https://github.com/pringless01/aile-saglik/releases/download/"
+        private const val ALLOWED_RELEASES_PREFIX =
+            "https://github.com/pringless01/aile-saglik/releases"
 
         fun parse(raw: String): SemanticVersion? {
             val cleaned = raw.trim().removePrefix("v").removePrefix("V")
@@ -55,6 +57,25 @@ data class SemanticVersion(
                 lower.endsWith(".apk") &&
                 !trimmed.contains("..") &&
                 !trimmed.contains("\\")
+        }
+
+        fun resolveSafeBrowserUpdateUrl(
+            apkDownloadUrl: String,
+            htmlUrl: String,
+            fallbackUrl: String
+        ): String {
+            if (isAllowedGitHubApkUrl(apkDownloadUrl)) {
+                return apkDownloadUrl.trim()
+            }
+            val trimmedHtml = htmlUrl.trim()
+            val lowerHtml = trimmedHtml.lowercase()
+            if (lowerHtml.startsWith(ALLOWED_RELEASES_PREFIX) &&
+                !trimmedHtml.contains("..") &&
+                !trimmedHtml.contains("\\")
+            ) {
+                return trimmedHtml
+            }
+            return fallbackUrl
         }
     }
 }

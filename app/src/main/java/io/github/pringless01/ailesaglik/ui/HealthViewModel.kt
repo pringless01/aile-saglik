@@ -38,7 +38,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
@@ -170,28 +169,13 @@ class HealthViewModel(
     }
 
     fun startUpdateDownload(info: ReleaseUpdateInfo) {
-        val updater = updateManager ?: return
-        viewModelScope.launch {
-            updater.downloadAndInstall(info)
-        }
-    }
-
-    fun installDownloadedUpdate(info: ReleaseUpdateInfo, apkFile: File) {
-        updateManager?.promptInstall(info, apkFile)
-    }
-
-    fun openInstallPermissionSettings() {
-        updateManager?.openUnknownSourcesSettings()
+        updateManager?.openUpdateInBrowser(info)
     }
 
     fun dismissUpdateBanner(tag: String) {
         viewModelScope.launch {
             repository.setDismissedUpdateTag(tag)
         }
-    }
-
-    fun onAppResumed() {
-        updateManager?.onAppResumed()
     }
 
     fun clearFeedbackMessage() {

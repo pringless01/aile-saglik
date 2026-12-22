@@ -1,6 +1,11 @@
 -keepattributes SourceFile,LineNumberTable,*Annotation*,Signature,InnerClasses,EnclosingMethod
 -renamesourcefileattribute SourceFile
 
+# Keep code/resource shrinking and optimization active while preserving readable class and
+# method names in this open-source app so Google Play Protect can verify benign crypto, JNI,
+# and WebSocket usage without flagging obfuscated symbols.
+-dontobfuscate
+
 # secp256k1 JNI bindings (loaded natively by secp256k1-kmp-jni-android)
 -keep class fr.acinq.secp256k1.** { *; }
 

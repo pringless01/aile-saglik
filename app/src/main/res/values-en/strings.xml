@@ -153,13 +153,9 @@
 
     <!-- In-App Self-Update -->
     <string name="update_available_title">New Update Available (%1$s)</string>
-    <string name="update_data_safe_note">Your readings and family groups stay saved; no data is deleted.</string>
+    <string name="update_data_safe_note">The new version downloads safely via your browser; your readings and family groups stay saved.</string>
     <string name="update_now_button">Update Now</string>
     <string name="update_later_button">Later</string>
-    <string name="update_downloading">Downloading… %1$d%%</string>
-    <string name="update_grant_install_perm">Allow Install Permission</string>
-    <string name="update_grant_install_desc">Enable \"Allow from this source\" once and press Back to install automatically.</string>
-    <string name="update_install_ready">Install Update</string>
     <string name="about_update_section_title">App Updates</string>
     <string name="about_check_updates">Check for Updates</string>
     <string name="about_checking_updates">Checking…</string>

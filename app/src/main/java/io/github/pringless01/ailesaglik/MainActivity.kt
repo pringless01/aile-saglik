@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,9 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -81,29 +77,18 @@ private object Routes {
 @Composable
 private fun AileSaglikAppRoot(viewModel: HealthViewModel) {
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
     val profile by viewModel.userProfile.collectAsStateWithLifecycle()
     val allCircles by viewModel.allCircles.collectAsStateWithLifecycle()
     val updateState by viewModel.updateUiState.collectAsStateWithLifecycle()
-
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.onAppResumed()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { /* handled gracefully by HealthNotificationHelper */ }
 
-    // Request notification permission once onboarding is done and start live service when active
+    // Request notification permission and start foreground sync only when a family circle is active
     LaunchedEffect(profile?.onboardingCompleted, profile?.liveSyncEnabled, allCircles.size) {
         val currentProfile = profile ?: return@LaunchedEffect
-        if (!currentProfile.onboardingCompleted) return@LaunchedEffect
+        if (!currentProfile.onboardingCompleted || allCircles.isEmpty()) return@LaunchedEffect
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
@@ -115,8 +100,10 @@ private fun AileSaglikAppRoot(viewModel: HealthViewModel) {
             }
         }
 
-        if (allCircles.isNotEmpty() && currentProfile.liveSyncEnabled) {
+        if (currentProfile.liveSyncEnabled) {
             FamilySyncService.start(context)
+        } else {
+            FamilySyncService.stop(context)
         }
     }
 
@@ -230,8 +217,6 @@ private fun AileSaglikAppRoot(viewModel: HealthViewModel) {
                 updateState = updateState,
                 onCheckUpdates = { viewModel.checkForUpdatesManual() },
                 onStartUpdateDownload = { viewModel.startUpdateDownload(it) },
-                onInstallUpdate = { info, apk -> viewModel.installDownloadedUpdate(info, apk) },
-                onOpenInstallPermission = { viewModel.openInstallPermissionSettings() },
                 onBack = { navController.popBackStack() },
                 onDeleteAllData = {
                     viewModel.deleteAllLocalData {

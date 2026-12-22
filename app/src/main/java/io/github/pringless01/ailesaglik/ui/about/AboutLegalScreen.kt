@@ -42,7 +42,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -74,7 +73,6 @@ import io.github.pringless01.ailesaglik.R
 import io.github.pringless01.ailesaglik.update.ReleaseUpdateInfo
 import io.github.pringless01.ailesaglik.update.UpdateUiState
 import kotlinx.coroutines.launch
-import java.io.File
 
 const val PRIVACY_POLICY_URL =
     "https://github.com/pringless01/aile-saglik/blob/main/PRIVACY_POLICY.md"
@@ -111,9 +109,7 @@ fun AboutLegalScreen(
     onDeleteAllData: (() -> Unit)? = null,
     updateState: UpdateUiState = UpdateUiState.Idle,
     onCheckUpdates: (() -> Unit)? = null,
-    onStartUpdateDownload: (ReleaseUpdateInfo) -> Unit = {},
-    onInstallUpdate: (ReleaseUpdateInfo, File) -> Unit = { _, _ -> },
-    onOpenInstallPermission: () -> Unit = {}
+    onStartUpdateDownload: (ReleaseUpdateInfo) -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -143,8 +139,6 @@ fun AboutLegalScreen(
             updateState = updateState,
             onCheckUpdates = onCheckUpdates,
             onStartUpdateDownload = onStartUpdateDownload,
-            onInstallUpdate = onInstallUpdate,
-            onOpenInstallPermission = onOpenInstallPermission,
             onLinkOpenFailed = {
                 coroutineScope.launch { snackbarHostState.showSnackbar(linkErrorText) }
             }
@@ -167,8 +161,6 @@ internal fun SettingsAndAboutContent(
     updateState: UpdateUiState = UpdateUiState.Idle,
     onCheckUpdates: (() -> Unit)? = null,
     onStartUpdateDownload: (ReleaseUpdateInfo) -> Unit = {},
-    onInstallUpdate: (ReleaseUpdateInfo, File) -> Unit = { _, _ -> },
-    onOpenInstallPermission: () -> Unit = {},
     onLinkOpenFailed: () -> Unit = {}
 ) {
     val uriHandler = LocalUriHandler.current
@@ -507,46 +499,6 @@ internal fun SettingsAndAboutContent(
                             Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(stringResource(R.string.update_now_button), fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    is UpdateUiState.Downloading -> {
-                        Text(
-                            text = stringResource(R.string.update_downloading, updateState.progressPercent),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        LinearProgressIndicator(
-                            progress = { updateState.progressPercent.coerceIn(0, 100) / 100f },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    is UpdateUiState.NeedsInstallPermission -> {
-                        Text(
-                            text = stringResource(R.string.update_grant_install_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Button(
-                            onClick = onOpenInstallPermission,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = Color.White
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(stringResource(R.string.update_grant_install_perm), fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    is UpdateUiState.ReadyToInstall -> {
-                        Button(
-                            onClick = { onInstallUpdate(updateState.info, updateState.apkFile) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = Color.White
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(stringResource(R.string.update_install_ready), fontWeight = FontWeight.Bold)
                         }
                     }
                     is UpdateUiState.Error -> {

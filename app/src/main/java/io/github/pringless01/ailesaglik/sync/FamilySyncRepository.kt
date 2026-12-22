@@ -55,7 +55,6 @@ class FamilySyncRepository(
     suspend fun completeOnboarding(memberName: String, elderMode: Boolean) {
         ensureIdentity()
         prefs.completeOnboarding(memberName, elderMode)
-        SyncWorker.schedulePeriodicSync(context)
     }
 
     suspend fun setElderMode(enabled: Boolean) {
@@ -268,6 +267,7 @@ class FamilySyncRepository(
         if (remaining.isEmpty()) {
             stopLiveSession()
             FamilySyncService.stop(context)
+            SyncWorker.cancelAllSync(context)
             prefs.setActiveCircleId("")
             prefs.setPreferredShareCircleIds(emptySet())
         } else {
@@ -310,15 +310,12 @@ class FamilySyncRepository(
             return
         }
         ensureIdentity()
+        SyncWorker.schedulePeriodicSync(context)
 
-        val profile = prefs.getProfileSnapshot()
+        val cursor = sanitizedSyncCursor()
         val relays = circles.flatMap { it.relayList() }.distinct().take(MAX_COMBINED_RELAYS)
         val topicTags = circles.map { CircleCrypto.circleTopicTag(it.circleId) }.distinct()
-        val sinceSec = if (pullFullHistory || profile.lastSyncEpochSec <= 0L) {
-            (System.currentTimeMillis() / 1000L) - (30L * 24L * 3600L)
-        } else {
-            (profile.lastSyncEpochSec - 120L).coerceAtLeast(0L)
-        }
+        val sinceSec = sinceFromCursor(cursor, pullFullHistory)
 
         ensureIncomingCollector()
         relayPool.connectAndSubscribe(
@@ -338,41 +335,63 @@ class FamilySyncRepository(
         val circles = healthDao.getAllCircles()
         if (circles.isEmpty()) return true
         val (_, myPubKey) = ensureIdentity()
-        val profile = prefs.getProfileSnapshot()
+        val cursor = sanitizedSyncCursor()
 
         pushPendingMeasurements(circles)
 
         val relays = circles.flatMap { it.relayList() }.distinct().take(MAX_COMBINED_RELAYS)
         val topicTags = circles.map { CircleCrypto.circleTopicTag(it.circleId) }.distinct()
-        val sinceSec = if (profile.lastSyncEpochSec > 0L) {
-            (profile.lastSyncEpochSec - 120L).coerceAtLeast(0L)
-        } else {
-            (System.currentTimeMillis() / 1000L) - (30L * 24L * 3600L)
-        }
 
         val events = relayPool.fetchOnce(
             relays = relays,
             topicTags = topicTags,
-            sinceEpochSec = sinceSec
+            sinceEpochSec = sinceFromCursor(cursor, pullFullHistory = false)
         )
 
-        var maxCreated = profile.lastSyncEpochSec
+        val nowSec = System.currentTimeMillis() / 1000L
+        var nextCursor = cursor
         for (event in events) {
-            if (event.createdAt > maxCreated) maxCreated = event.createdAt
-            handleIncomingEvent(
+            val accepted = handleIncomingEvent(
                 event = event,
                 circles = circles,
                 myPubKey = myPubKey,
-                shouldNotify = notifyNewIncoming && profile.lastSyncEpochSec > 0L
+                shouldNotify = notifyNewIncoming && cursor > 0L
             )
+            if (accepted) {
+                nextCursor = SyncCursor.advance(nextCursor, event.createdAt, nowSec)
+            }
         }
 
-        if (maxCreated > profile.lastSyncEpochSec) {
-            prefs.updateLastSyncEpochSec(maxCreated)
-        } else if (profile.lastSyncEpochSec == 0L) {
-            prefs.updateLastSyncEpochSec(System.currentTimeMillis() / 1000L)
+        if (nextCursor > cursor) {
+            prefs.updateLastSyncEpochSec(nextCursor)
+        } else if (cursor == 0L) {
+            prefs.updateLastSyncEpochSec(nowSec)
         }
         return true
+    }
+
+    /**
+     * Returns the stored sync cursor, resetting it when an older app version let an unverified
+     * far-future event push it ahead of the local clock (which would hide every newer event).
+     */
+    private suspend fun sanitizedSyncCursor(): Long {
+        val stored = prefs.getProfileSnapshot().lastSyncEpochSec
+        val nowSec = System.currentTimeMillis() / 1000L
+        if (stored > nowSec + SyncCursor.CLOCK_SKEW_TOLERANCE_SEC) {
+            Log.w(TAG, "Resetting sync cursor that was ahead of the local clock")
+            prefs.resetLastSyncEpochSec()
+            return 0L
+        }
+        return stored
+    }
+
+    private fun sinceFromCursor(cursor: Long, pullFullHistory: Boolean): Long {
+        val nowSec = System.currentTimeMillis() / 1000L
+        return if (pullFullHistory || cursor <= 0L) {
+            nowSec - HISTORY_WINDOW_SEC
+        } else {
+            (cursor - CURSOR_OVERLAP_SEC).coerceAtLeast(0L)
+        }
     }
 
     private fun ensureIncomingCollector() {
@@ -386,13 +405,18 @@ class FamilySyncRepository(
                 val shouldNotify = incoming.isAfterEose ||
                     (profile.lastSyncEpochSec > 0L && incoming.event.createdAt > profile.lastSyncEpochSec)
 
-                handleIncomingEvent(
+                val accepted = handleIncomingEvent(
                     event = incoming.event,
                     circles = circles,
                     myPubKey = myPubKey,
                     shouldNotify = shouldNotify
                 )
-                prefs.updateLastSyncEpochSec(incoming.event.createdAt)
+                if (accepted) {
+                    val nowSec = System.currentTimeMillis() / 1000L
+                    prefs.updateLastSyncEpochSec(
+                        SyncCursor.advance(profile.lastSyncEpochSec, incoming.event.createdAt, nowSec)
+                    )
+                }
             }
         }
     }
@@ -402,7 +426,7 @@ class FamilySyncRepository(
         circles: List<FamilyCircleEntity>,
         myPubKey: String,
         shouldNotify: Boolean
-    ) {
+    ): Boolean {
         val eventTopics = event.tags
             .filter { it.size >= 2 && it[0] == "t" }
             .map { it[1] }
@@ -413,7 +437,7 @@ class FamilySyncRepository(
         } else {
             circles
         }
-        if (candidateCircles.isEmpty()) return
+        if (candidateCircles.isEmpty()) return false
 
         for (circle in candidateCircles) {
             val rawKey = secretProtector.unprotect(circle.sharedKeyBase64)
@@ -454,9 +478,10 @@ class FamilySyncRepository(
                     circleName = if (circles.size > 1) circle.circleName else null
                 )
             }
-            return
+            return true
         }
         Log.d(TAG, "Ignoring undecryptable event ${event.id}")
+        return false
     }
 
     private suspend fun pushPendingMeasurements(circles: List<FamilyCircleEntity>) {
@@ -514,7 +539,9 @@ class FamilySyncRepository(
                 listOf("t", topicTag)
             ),
             content = encrypted,
-            createdAtSec = (measurement.timestampMillis / 1000L).coerceAtLeast(1L)
+            // Publish time, not measurement time: readings saved offline and pushed later must still
+            // fall inside other devices' `since` window. The measurement time travels in the payload.
+            createdAtSec = System.currentTimeMillis() / 1000L
         )
 
         val accepted = relayPool.publishEvent(event, fallbackRelays = circle.relayList())
@@ -523,9 +550,8 @@ class FamilySyncRepository(
             status = if (accepted) SyncStatus.SYNCED else SyncStatus.PENDING,
             eventId = if (accepted) event.id else null
         )
-        if (accepted) {
-            prefs.updateLastSyncEpochSec(event.createdAt)
-        }
+        // Do not advance the receive cursor here: our own publish says nothing about which
+        // events from other members we have already fetched.
         return accepted
     }
 
@@ -538,5 +564,7 @@ class FamilySyncRepository(
     companion object {
         private const val TAG = "FamilySyncRepository"
         private const val MAX_COMBINED_RELAYS = 8
+        private const val HISTORY_WINDOW_SEC = 30L * 24L * 3600L
+        private const val CURSOR_OVERLAP_SEC = 120L
     }
 }

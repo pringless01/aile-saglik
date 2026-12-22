@@ -72,6 +72,13 @@ class NostrRelayPool(
     @Volatile
     private var isActiveSession: Boolean = false
 
+    /**
+     * Incremented on every [disconnect]. Socket callbacks capture the generation they were opened
+     * in, so late `onClosed`/`onFailure` callbacks from a previous session cannot evict the new
+     * session's socket or schedule a duplicate reconnect.
+     */
+    private val sessionGeneration = java.util.concurrent.atomic.AtomicLong(0L)
+
     private val _poolStatus = MutableStateFlow(RelayPoolStatus())
     val poolStatus: StateFlow<RelayPoolStatus> = _poolStatus.asStateFlow()
 
@@ -116,6 +123,7 @@ class NostrRelayPool(
     }
 
     fun disconnect() {
+        sessionGeneration.incrementAndGet()
         isActiveSession = false
         currentTopicTags = emptyList()
         reconnectJobs.values.forEach { it.cancel() }
@@ -277,6 +285,7 @@ class NostrRelayPool(
 
     private fun openSocket(url: String, attempt: Int) {
         if (!isActiveSession) return
+        val generation = sessionGeneration.get()
         relayStates[url] = RelayState.CONNECTING
         publishStatus()
 
@@ -284,11 +293,21 @@ class NostrRelayPool(
         val ws = okHttpClient.newWebSocket(
             request,
             object : WebSocketListener() {
+                @Volatile
+                private var opened = false
+
+                private fun isStale(): Boolean =
+                    !isActiveSession || generation != sessionGeneration.get()
+
+                // A socket that connected successfully resets the backoff for its next reconnect.
+                private fun nextAttempt(): Int = if (opened) 0 else attempt + 1
+
                 override fun onOpen(webSocket: WebSocket, response: Response) {
-                    if (!isActiveSession) {
+                    if (isStale()) {
                         webSocket.close(1000, "Inactive")
                         return
                     }
+                    opened = true
                     activeSockets[url] = webSocket
                     relayStates[url] = RelayState.CONNECTED
                     publishStatus()
@@ -307,6 +326,7 @@ class NostrRelayPool(
                 }
 
                 override fun onMessage(webSocket: WebSocket, text: String) {
+                    if (isStale()) return
                     when (val msg = NostrProtocol.parseRelayMessage(text)) {
                         is RelayMessage.EventMsg -> {
                             if (NostrProtocol.verifyEvent(msg.event)) {
@@ -340,30 +360,32 @@ class NostrRelayPool(
                 }
 
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                    handleDisconnect(url, attempt)
+                    handleDisconnect(url, nextAttempt(), webSocket, generation)
                 }
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                     Log.w(TAG, "Relay failure [$url]: ${t.message}")
-                    handleDisconnect(url, attempt)
+                    handleDisconnect(url, nextAttempt(), webSocket, generation)
                 }
             }
         )
         activeSockets[url] = ws
     }
 
-    private fun handleDisconnect(url: String, attempt: Int) {
-        activeSockets.remove(url)
+    private fun handleDisconnect(url: String, nextAttempt: Int, socket: WebSocket, generation: Long) {
+        if (generation != sessionGeneration.get()) return
+        activeSockets.remove(url, socket)
+        if (activeSockets.containsKey(url)) return
         relayStates[url] = RelayState.DISCONNECTED
         publishStatus()
 
         if (!isActiveSession) return
         reconnectJobs[url]?.cancel()
         reconnectJobs[url] = scope.launch {
-            val backoffMs = (2_000L * (1L shl attempt.coerceAtMost(5))).coerceAtMost(60_000L)
+            val backoffMs = (2_000L * (1L shl (nextAttempt - 1).coerceIn(0, 5))).coerceAtMost(60_000L)
             delay(backoffMs)
-            if (isActiveSession && url in currentRelays) {
-                openSocket(url, attempt + 1)
+            if (isActiveSession && generation == sessionGeneration.get() && url in currentRelays) {
+                openSocket(url, nextAttempt)
             }
         }
     }

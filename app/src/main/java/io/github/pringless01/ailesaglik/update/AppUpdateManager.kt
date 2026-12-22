@@ -3,11 +3,6 @@ package io.github.pringless01.ailesaglik.update
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
-import android.provider.Settings
-import androidx.core.content.FileProvider
-import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.net.toUri
 import io.github.pringless01.ailesaglik.BuildConfig
 import kotlinx.coroutines.Dispatchers
@@ -26,8 +21,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.File
-import java.io.FileOutputStream
 import java.util.concurrent.TimeUnit
 
 data class ReleaseUpdateInfo(
@@ -45,16 +38,12 @@ sealed interface UpdateUiState {
     data object Checking : UpdateUiState
     data class UpToDate(val currentVersion: String) : UpdateUiState
     data class Available(val info: ReleaseUpdateInfo) : UpdateUiState
-    data class Downloading(val info: ReleaseUpdateInfo, val progressPercent: Int) : UpdateUiState
-    data class NeedsInstallPermission(val info: ReleaseUpdateInfo, val apkFile: File) : UpdateUiState
-    data class ReadyToInstall(val info: ReleaseUpdateInfo, val apkFile: File) : UpdateUiState
     data class Error(val message: String, val fallbackUrl: String? = null) : UpdateUiState
 }
 
 /**
- * Serverless GitHub Releases self-updater that downloads verified APKs into cacheDir/updates,
- * checks package ID and versionCode >= current version, and launches the system installer so
- * Room database and DataStore data stay intact across updates.
+ * Checks GitHub Releases metadata over HTTPS and hands off verified release links to the user's
+ * system browser so the app itself never downloads or installs APKs.
  */
 class AppUpdateManager(
     private val context: Context,
@@ -111,178 +100,23 @@ class AppUpdateManager(
         }
     }
 
-    suspend fun downloadAndInstall(info: ReleaseUpdateInfo) = withContext(Dispatchers.IO) {
-        if (!SemanticVersion.isAllowedGitHubApkUrl(info.apkDownloadUrl)) {
-            _state.value = UpdateUiState.Error(
-                message = "Güvenilmeyen indirme adresi reddedildi",
-                fallbackUrl = info.htmlUrl.ifBlank { RELEASES_PAGE_URL }
-            )
-            return@withContext
-        }
-
-        val updatesDir = File(context.cacheDir, UPDATES_DIR_NAME).apply {
-            if (exists()) listFiles()?.forEach { it.delete() }
-            mkdirs()
-        }
-        val safeName = info.versionLabel.replace(Regex("""[^0-9A-Za-z._-]"""), "_")
-        val partFile = File(updatesDir, "aile-saglik-$safeName.apk.part")
-        val apkFile = File(updatesDir, "aile-saglik-$safeName.apk")
-
-        _state.value = UpdateUiState.Downloading(info, progressPercent = 0)
-
-        try {
-            val request = Request.Builder()
-                .url(info.apkDownloadUrl)
-                .header("Accept", "application/octet-stream")
-                .build()
-
-            okHttpClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    _state.value = UpdateUiState.Error(
-                        message = "İndirme başarısız (HTTP ${response.code})",
-                        fallbackUrl = info.htmlUrl.ifBlank { RELEASES_PAGE_URL }
-                    )
-                    return@withContext
-                }
-                val body = response.body ?: run {
-                    _state.value = UpdateUiState.Error(
-                        message = "Boş yanıt alındı",
-                        fallbackUrl = info.htmlUrl.ifBlank { RELEASES_PAGE_URL }
-                    )
-                    return@withContext
-                }
-
-                val totalBytes = body.contentLength().takeIf { it > 0L } ?: info.apkSizeBytes
-                var downloadedBytes = 0L
-                var lastReportedPercent = -1
-
-                body.byteStream().use { input ->
-                    FileOutputStream(partFile).use { output ->
-                        val buffer = ByteArray(16 * 1024)
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read == -1) break
-                            output.write(buffer, 0, read)
-                            downloadedBytes += read
-                            if (totalBytes > 0L) {
-                                val percent = ((downloadedBytes * 100L) / totalBytes)
-                                    .toInt()
-                                    .coerceIn(0, 99)
-                                if (percent != lastReportedPercent) {
-                                    lastReportedPercent = percent
-                                    _state.value = UpdateUiState.Downloading(info, percent)
-                                }
-                            }
-                        }
-                        output.flush()
-                    }
-                }
-            }
-
-            if (apkFile.exists()) apkFile.delete()
-            if (!partFile.renameTo(apkFile)) {
-                partFile.copyTo(apkFile, overwrite = true)
-                partFile.delete()
-            }
-
-            val archiveInfo = context.packageManager.getPackageArchiveInfo(apkFile.absolutePath, 0)
-            if (archiveInfo == null || archiveInfo.packageName != context.packageName) {
-                apkFile.delete()
-                _state.value = UpdateUiState.Error(
-                    message = "İndirilen APK doğrulanamadı",
-                    fallbackUrl = info.htmlUrl.ifBlank { RELEASES_PAGE_URL }
-                )
-                return@withContext
-            }
-
-            val remoteCode = PackageInfoCompat.getLongVersionCode(archiveInfo)
-            if (remoteCode < BuildConfig.VERSION_CODE.toLong()) {
-                apkFile.delete()
-                _state.value = UpdateUiState.Error(
-                    message = "İndirilen sürüm mevcut sürümden eski",
-                    fallbackUrl = info.htmlUrl.ifBlank { RELEASES_PAGE_URL }
-                )
-                return@withContext
-            }
-
-            if (hasSignatureMismatch(apkFile.absolutePath)) {
-                apkFile.delete()
-                _state.value = UpdateUiState.Error(
-                    message = "Cihazdaki uygulama farklı bir geliştirici (debug) imzasıyla kurulmuş. Tek seferlik mevcut uygulamayı kaldırıp GitHub APK'sını kurun; sonraki güncellemeler verileriniz silinmeden otomatik kurulacaktır.",
-                    fallbackUrl = info.htmlUrl.ifBlank { RELEASES_PAGE_URL }
-                )
-                return@withContext
-            }
-
-            withContext(Dispatchers.Main) {
-                promptInstall(info, apkFile)
-            }
-        } catch (err: Exception) {
-            partFile.delete()
-            _state.value = UpdateUiState.Error(
-                message = err.message ?: "Güncelleme indirilemedi",
-                fallbackUrl = info.htmlUrl.ifBlank { RELEASES_PAGE_URL }
-            )
-        }
-    }
-
-    fun promptInstall(info: ReleaseUpdateInfo, apkFile: File) {
-        if (!apkFile.isFile) {
-            _state.value = UpdateUiState.Error(
-                message = "Güncelleme dosyası bulunamadı",
-                fallbackUrl = info.htmlUrl.ifBlank { RELEASES_PAGE_URL }
-            )
-            return
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            !context.packageManager.canRequestPackageInstalls()
-        ) {
-            _state.value = UpdateUiState.NeedsInstallPermission(info, apkFile)
-            return
-        }
-
-        runCatching {
-            val uri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                apkFile
-            )
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-            _state.value = UpdateUiState.ReadyToInstall(info, apkFile)
-        }.onFailure { err ->
-            _state.value = UpdateUiState.Error(
-                message = err.message ?: "Kurulum başlatılamadı",
-                fallbackUrl = info.htmlUrl.ifBlank { RELEASES_PAGE_URL }
-            )
-        }
-    }
-
-    fun openUnknownSourcesSettings() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        runCatching {
-            val intent = Intent(
-                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                "package:${context.packageName}".toUri()
-            ).apply {
+    fun openUpdateInBrowser(info: ReleaseUpdateInfo): Boolean {
+        val targetUrl = SemanticVersion.resolveSafeBrowserUpdateUrl(
+            apkDownloadUrl = info.apkDownloadUrl,
+            htmlUrl = info.htmlUrl,
+            fallbackUrl = RELEASES_PAGE_URL
+        )
+        return runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, targetUrl.toUri()).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)
-        }
-    }
-
-    fun onAppResumed() {
-        val current = _state.value
-        if (current is UpdateUiState.NeedsInstallPermission &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            context.packageManager.canRequestPackageInstalls()
-        ) {
-            promptInstall(current.info, current.apkFile)
-        }
+        }.onFailure {
+            _state.value = UpdateUiState.Error(
+                message = "Tarayıcı açılamadı",
+                fallbackUrl = RELEASES_PAGE_URL
+            )
+        }.isSuccess
     }
 
     private fun fetchLatestReleaseObject(): JsonObject? {
@@ -352,54 +186,7 @@ class AppUpdateManager(
         )
     }
 
-    @Suppress("DEPRECATION")
-    private fun hasSignatureMismatch(apkPath: String): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
-        return runCatching {
-            val pm = context.packageManager
-            val flags = PackageManager.GET_SIGNING_CERTIFICATES
-            val installedInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                pm.getPackageInfo(
-                    context.packageName,
-                    PackageManager.PackageInfoFlags.of(flags.toLong())
-                )
-            } else {
-                pm.getPackageInfo(context.packageName, flags)
-            }
-            val archiveInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                pm.getPackageArchiveInfo(
-                    apkPath,
-                    PackageManager.PackageInfoFlags.of(flags.toLong())
-                )
-            } else {
-                pm.getPackageArchiveInfo(apkPath, flags)
-            }
-
-            val installedSigning = installedInfo.signingInfo ?: return false
-            val archiveSigning = archiveInfo?.signingInfo ?: return false
-
-            val installedSigners = if (installedSigning.hasMultipleSigners()) {
-                installedSigning.apkContentsSigners
-            } else {
-                installedSigning.signingCertificateHistory
-            }?.map { it.toCharsString() }?.toSet().orEmpty()
-
-            val archiveSigners = if (archiveSigning.hasMultipleSigners()) {
-                archiveSigning.apkContentsSigners
-            } else {
-                archiveSigning.signingCertificateHistory
-            }?.map { it.toCharsString() }?.toSet().orEmpty()
-
-            if (installedSigners.isEmpty() || archiveSigners.isEmpty()) {
-                false
-            } else {
-                installedSigners.intersect(archiveSigners).isEmpty()
-            }
-        }.getOrDefault(false)
-    }
-
     companion object {
-        private const val UPDATES_DIR_NAME = "updates"
         private const val LATEST_RELEASE_API =
             "https://api.github.com/repos/pringless01/aile-saglik/releases/latest"
         private const val LIST_RELEASES_API =

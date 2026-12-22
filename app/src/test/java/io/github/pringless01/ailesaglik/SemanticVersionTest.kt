@@ -53,4 +53,39 @@ class SemanticVersionTest {
             )
         ).isFalse()
     }
+
+    @Test
+    fun resolveSafeBrowserUpdateUrl_prefersVerifiedApkAndRejectsUntrustedHosts() {
+        val fallback = "https://github.com/pringless01/aile-saglik/releases"
+        val validApk = "https://github.com/pringless01/aile-saglik/releases/download/v0.24.0/aile-saglik-v0.24.0.apk"
+        val validHtml = "https://github.com/pringless01/aile-saglik/releases/tag/v0.24.0"
+
+        assertThat(
+            SemanticVersion.resolveSafeBrowserUpdateUrl(validApk, validHtml, fallback)
+        ).isEqualTo(validApk)
+
+        assertThat(
+            SemanticVersion.resolveSafeBrowserUpdateUrl(
+                "https://evil.example.com/aile-saglik-v0.24.0.apk",
+                validHtml,
+                fallback
+            )
+        ).isEqualTo(validHtml)
+
+        assertThat(
+            SemanticVersion.resolveSafeBrowserUpdateUrl(
+                "https://evil.example.com/aile-saglik-v0.24.0.apk",
+                "https://evil.example.com/releases",
+                fallback
+            )
+        ).isEqualTo(fallback)
+
+        assertThat(
+            SemanticVersion.resolveSafeBrowserUpdateUrl(
+                "http://github.com/pringless01/aile-saglik/releases/download/v0.24.0/app.apk",
+                "https://github.com/pringless01/aile-saglik/releases/../evil",
+                fallback
+            )
+        ).isEqualTo(fallback)
+    }
 }

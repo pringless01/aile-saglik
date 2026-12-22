@@ -62,12 +62,23 @@ class UserPreferencesRepository(
         if (current.nostrPrivateKeyHex.length == 64 && current.nostrPublicKeyHex.length == 64) {
             return current.nostrPrivateKeyHex to current.nostrPublicKeyHex
         }
-        val (privHex, pubHex) = generateKeyPair()
+        // Check-and-generate inside a single DataStore transaction: concurrent callers (live
+        // collector, push, worker) must never create two different identities, otherwise own
+        // measurements would later be treated as another member's (and deleted on leave).
+        var result: Pair<String, String>? = null
         context.userPreferencesDataStore.edit { prefs ->
-            prefs[Keys.NOSTR_PRIV_KEY] = secretProtector.protect(privHex)
-            prefs[Keys.NOSTR_PUB_KEY] = pubHex
+            val storedPriv = secretProtector.unprotect(prefs[Keys.NOSTR_PRIV_KEY].orEmpty())
+            val storedPub = prefs[Keys.NOSTR_PUB_KEY].orEmpty()
+            if (storedPriv.length == 64 && storedPub.length == 64) {
+                result = storedPriv to storedPub
+            } else {
+                val (privHex, pubHex) = generateKeyPair()
+                prefs[Keys.NOSTR_PRIV_KEY] = secretProtector.protect(privHex)
+                prefs[Keys.NOSTR_PUB_KEY] = pubHex
+                result = privHex to pubHex
+            }
         }
-        return privHex to pubHex
+        return checkNotNull(result)
     }
 
     suspend fun completeOnboarding(memberName: String, elderMode: Boolean) {
@@ -109,6 +120,12 @@ class UserPreferencesRepository(
             if (epochSec > prev) {
                 prefs[Keys.LAST_SYNC_EPOCH_SEC] = epochSec
             }
+        }
+    }
+
+    suspend fun resetLastSyncEpochSec() {
+        context.userPreferencesDataStore.edit { prefs ->
+            prefs.remove(Keys.LAST_SYNC_EPOCH_SEC)
         }
     }
 

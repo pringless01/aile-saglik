@@ -63,5 +63,11 @@ class SyncWorker(
                 request
             )
         }
+
+        fun cancelAllSync(context: Context) {
+            val workManager = WorkManager.getInstance(context)
+            workManager.cancelUniqueWork(PERIODIC_WORK_NAME)
+            workManager.cancelUniqueWork(IMMEDIATE_WORK_NAME)
+        }
     }
 }

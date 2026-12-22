@@ -50,7 +50,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -110,7 +109,6 @@ import io.github.pringless01.ailesaglik.ui.theme.SeverityNormalFg
 import io.github.pringless01.ailesaglik.update.ReleaseUpdateInfo
 import io.github.pringless01.ailesaglik.update.UpdateUiState
 import kotlinx.coroutines.launch
-import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -172,9 +170,6 @@ fun HomeScreen(
     val dismissedTag = profile?.dismissedUpdateTag.orEmpty()
     val visibleUpdateState = when (val s = updateState) {
         is UpdateUiState.Available -> if (s.info.tagName == dismissedTag) UpdateUiState.Idle else s
-        is UpdateUiState.Downloading,
-        is UpdateUiState.NeedsInstallPermission,
-        is UpdateUiState.ReadyToInstall -> s
         else -> UpdateUiState.Idle
     }
 
@@ -289,8 +284,6 @@ fun HomeScreen(
                     latestMeasurement = dedupedLatest,
                     updateState = visibleUpdateState,
                     onStartUpdate = { viewModel.startUpdateDownload(it) },
-                    onInstallUpdate = { info, apk -> viewModel.installDownloadedUpdate(info, apk) },
-                    onOpenInstallPermission = { viewModel.openInstallPermissionSettings() },
                     onDismissUpdate = { viewModel.dismissUpdateBanner(it) },
                     onMeasureBloodPressure = onMeasureBloodPressure,
                     onMeasureGlucose = onMeasureGlucose,
@@ -314,8 +307,6 @@ fun HomeScreen(
                     onSelectTypeFilter = viewModel::selectTypeFilter,
                     updateState = visibleUpdateState,
                     onStartUpdate = { viewModel.startUpdateDownload(it) },
-                    onInstallUpdate = { info, apk -> viewModel.installDownloadedUpdate(info, apk) },
-                    onOpenInstallPermission = { viewModel.openInstallPermissionSettings() },
                     onDismissUpdate = { viewModel.dismissUpdateBanner(it) },
                     onMeasureBloodPressure = onMeasureBloodPressure,
                     onMeasureGlucose = onMeasureGlucose,
@@ -361,8 +352,6 @@ fun HomeScreen(
                     updateState = updateState,
                     onCheckUpdates = { viewModel.checkForUpdatesManual() },
                     onStartUpdateDownload = { viewModel.startUpdateDownload(it) },
-                    onInstallUpdate = { info, apk -> viewModel.installDownloadedUpdate(info, apk) },
-                    onOpenInstallPermission = { viewModel.openInstallPermissionSettings() },
                     onLinkOpenFailed = {
                         coroutineScope.launch { snackbarHostState.showSnackbar(linkErrorText) }
                     }
@@ -376,8 +365,6 @@ fun HomeScreen(
 internal fun UpdateBannerCard(
     updateState: UpdateUiState,
     onStartUpdate: (ReleaseUpdateInfo) -> Unit,
-    onInstallUpdate: (ReleaseUpdateInfo, File) -> Unit,
-    onOpenInstallPermission: () -> Unit,
     onDismiss: (String) -> Unit
 ) {
     when (updateState) {
@@ -437,91 +424,6 @@ internal fun UpdateBannerCard(
                 }
             }
         }
-        is UpdateUiState.Downloading -> {
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.update_downloading, updateState.progressPercent),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    LinearProgressIndicator(
-                        progress = { updateState.progressPercent.coerceIn(0, 100) / 100f },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-        }
-        is UpdateUiState.NeedsInstallPermission -> {
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = SeverityElevatedBg),
-                border = BorderStroke(1.dp, SeverityElevatedFg.copy(alpha = 0.5f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.update_grant_install_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = SeverityElevatedFg,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Button(
-                        onClick = onOpenInstallPermission,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = Color.White
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(R.string.update_grant_install_perm), fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-        is UpdateUiState.ReadyToInstall -> {
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = SeverityNormalBg),
-                border = BorderStroke(1.dp, SeverityNormalFg.copy(alpha = 0.5f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.update_data_safe_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = SeverityNormalFg,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Button(
-                        onClick = { onInstallUpdate(updateState.info, updateState.apkFile) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = SeverityNormalFg,
-                            contentColor = Color.White
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(R.string.update_install_ready), fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
         else -> Unit
     }
 }
@@ -541,8 +443,6 @@ internal fun ElderHomeContent(
     allCircles: List<FamilyCircleEntity> = listOfNotNull(circle),
     updateState: UpdateUiState = UpdateUiState.Idle,
     onStartUpdate: (ReleaseUpdateInfo) -> Unit = {},
-    onInstallUpdate: (ReleaseUpdateInfo, File) -> Unit = { _, _ -> },
-    onOpenInstallPermission: () -> Unit = {},
     onDismissUpdate: (String) -> Unit = {}
 ) {
     Column(
@@ -565,8 +465,6 @@ internal fun ElderHomeContent(
         UpdateBannerCard(
             updateState = updateState,
             onStartUpdate = onStartUpdate,
-            onInstallUpdate = onInstallUpdate,
-            onOpenInstallPermission = onOpenInstallPermission,
             onDismiss = onDismissUpdate
         )
 
@@ -793,8 +691,6 @@ internal fun FamilyDashboardContent(
     onSelectTypeFilter: (MeasurementType?) -> Unit = {},
     updateState: UpdateUiState = UpdateUiState.Idle,
     onStartUpdate: (ReleaseUpdateInfo) -> Unit = {},
-    onInstallUpdate: (ReleaseUpdateInfo, File) -> Unit = { _, _ -> },
-    onOpenInstallPermission: () -> Unit = {},
     onDismissUpdate: (String) -> Unit = {}
 ) {
     var pendingDeleteId by remember { mutableStateOf<String?>(null) }
@@ -878,8 +774,6 @@ internal fun FamilyDashboardContent(
                 UpdateBannerCard(
                     updateState = updateState,
                     onStartUpdate = onStartUpdate,
-                    onInstallUpdate = onInstallUpdate,
-                    onOpenInstallPermission = onOpenInstallPermission,
                     onDismiss = onDismissUpdate
                 )
             }

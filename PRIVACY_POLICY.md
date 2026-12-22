@@ -4,7 +4,7 @@
 **Paket Adı / Package ID:** `io.github.pringless01.ailesaglik`  
 **Geliştirici / Developer:** Musa Su  
 **Lisans / License:** MIT License (`https://github.com/pringless01/aile-saglik/blob/main/LICENSE`)  
-**Son Güncelleme / Last Updated:** 2026-12-20  
+**Son Güncelleme / Last Updated:** 2026-12-22  
 **İletişim / Contact:** `https://github.com/pringless01/aile-saglik/issues`
 
 ---
@@ -35,7 +35,7 @@
 - **Kamera (`CAMERA`):** Ölçüm cihazı ekranındaki sayıları okumak ve aile eşleştirme QR kodunu taramak için.
 - **İnternet (`INTERNET`):** Yalnızca isteğe bağlı aile çemberi senkronizasyonu için (`wss://`).
 - **Bildirimler (`POST_NOTIFICATIONS`):** Eşleştirilen aile bireylerinden yeni ölçüm geldiğinde uyarı göstermek için.
-- **Ön Plan Servisi (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`) ve Açılışta Başlatma (`RECEIVE_BOOT_COMPLETED`):** Aktif bir aile çemberiniz varsa anlık ölçüm bildirimlerini kaçırmamak için şifreli röle dinleyicisini sürdürmek amacıyla.
+- **Ön Plan Servisi (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`):** Aktif bir aile çemberiniz varsa anlık ölçüm bildirimlerini kaçırmamak için şifreli röle dinleyicisini sürdürmek amacıyla.
 
 ### 6. Tıbbi Uyarı (Medical Disclaimer)
 Aile Sağlık **tıbbi bir cihaz değildir** ve doğrudan telefon sensörleriyle tansiyon veya kan şekeri ölçümü yapmaz. Uygulama yalnızca sertifikalı harici ölçüm cihazlarının ekranındaki değerleri kaydetmeye ve aile bireyleriyle paylaşmaya yardımcı olur. Optik okuma (OCR) ışık, yansıma veya açı nedeniyle hata yapabilir; kaydedilen değerleri her zaman cihaz ekranıyla doğrulayınız. Tanı, tedavi veya acil kararlar için mutlaka bir sağlık profesyoneline danışınız.
@@ -76,7 +76,7 @@ You can permanently delete all local measurements, family circle keys, preferenc
 - **Camera (`CAMERA`):** Reading monitor LCD displays and scanning family pairing QR codes.
 - **Internet (`INTERNET`):** Optional encrypted family sync over `wss://` only.
 - **Notifications (`POST_NOTIFICATIONS`):** Alerting paired family members when a new reading arrives.
-- **Foreground Service (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`) & Boot Receiver (`RECEIVE_BOOT_COMPLETED`):** Keeping the encrypted relay listener alive while a family circle is active so real-time measurement alerts are delivered reliably.
+- **Foreground Service (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`):** Keeping the encrypted relay listener alive while a family circle is active so real-time measurement alerts are delivered reliably.
 
 ### 6. Medical Disclaimer
 Aile Sağlık is **not a medical device** and does not measure blood pressure or blood glucose using phone sensors. It only logs and shares readings shown on external certified monitors. OCR can misread digits due to glare, angle, or lighting; always confirm values against your monitor screen. Consult a qualified healthcare professional for diagnosis, treatment, or medical emergencies.
