@@ -46,7 +46,54 @@ class HealthNotificationHelper(private val context: Context) {
             enableVibration(true)
         }
 
-        manager.createNotificationChannels(listOf(serviceChannel, updatesChannel, criticalChannel))
+        val remindersChannel = NotificationChannel(
+            CHANNEL_REMINDERS,
+            context.getString(R.string.notif_channel_reminders),
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            enableVibration(true)
+        }
+
+        manager.createNotificationChannels(
+            listOf(serviceChannel, updatesChannel, criticalChannel, remindersChannel)
+        )
+    }
+
+    fun showMeasurementReminder(morning: Boolean) {
+        postSimple(
+            channelId = CHANNEL_REMINDERS,
+            notificationId = if (morning) REMINDER_MORNING_NOTIFICATION_ID else REMINDER_EVENING_NOTIFICATION_ID,
+            title = context.getString(R.string.notif_reminder_title),
+            body = context.getString(R.string.notif_reminder_body)
+        )
+    }
+
+    fun showMissedMeasurementAlert(memberName: String, memberKey: String) {
+        postSimple(
+            channelId = CHANNEL_UPDATES,
+            notificationId = ("missed:$memberKey").hashCode(),
+            title = context.getString(R.string.notif_missed_title, memberName),
+            body = context.getString(R.string.notif_missed_body)
+        )
+    }
+
+    private fun postSimple(channelId: String, notificationId: Int, title: String, body: String) {
+        if (!canPostNotifications()) return
+        ensureChannels()
+        val notification = NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(R.drawable.ic_stat_health)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(openAppPendingIntent())
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(notificationId, notification)
+        } catch (_: SecurityException) {
+            // Permission may be revoked concurrently on Android 13+
+        }
     }
 
     fun buildForegroundServiceNotification(): Notification {
@@ -146,6 +193,9 @@ class HealthNotificationHelper(private val context: Context) {
         const val CHANNEL_SYNC_SERVICE = "aile_saglik_sync_service"
         const val CHANNEL_UPDATES = "aile_saglik_updates"
         const val CHANNEL_CRITICAL = "aile_saglik_critical"
+        const val CHANNEL_REMINDERS = "aile_saglik_reminders"
+        private const val REMINDER_MORNING_NOTIFICATION_ID = 4301
+        private const val REMINDER_EVENING_NOTIFICATION_ID = 4302
         const val SERVICE_NOTIFICATION_ID = 4201
     }
 }

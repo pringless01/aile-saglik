@@ -29,6 +29,10 @@ val hasReleaseSigning = releaseStoreFile != null &&
     !releaseKeyAlias.isNullOrBlank() &&
     !releaseKeyPassword.isNullOrBlank()
 
+val isAssemblingReleaseApk = gradle.startParameter.taskNames.any { task ->
+    task.contains("assembleRelease", ignoreCase = true)
+}
+
 android {
     namespace = "io.github.pringless01.ailesaglik"
     compileSdk {
@@ -41,8 +45,8 @@ android {
         applicationId = "io.github.pringless01.ailesaglik"
         minSdk = 24
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.25.0"
+        versionCode = 9
+        versionName = "0.26.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -78,6 +82,17 @@ android {
             )
         }
     }
+    // Release APKs for GitHub: one per phone ABI (~20 MB each) plus a universal APK that older
+    // in-app updaters (<= v0.25.0) pick as the first `.apk` asset. Debug builds and AABs are
+    // unaffected (Play generates its own per-device splits).
+    splits {
+        abi {
+            isEnable = isAssemblingReleaseApk
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = true
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
@@ -106,10 +121,8 @@ dependencies {
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
-    implementation(libs.androidx.camera.mlkit.vision)
     implementation(libs.androidx.exifinterface)
     implementation(libs.mlkit.text.recognition)
-    implementation(libs.mlkit.barcode.scanning)
 
     // Room & DataStore
     implementation(libs.androidx.room.runtime)

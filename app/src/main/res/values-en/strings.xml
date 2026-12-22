@@ -230,4 +230,18 @@
     <string name="circle_code_invalid">Invalid invite code.</string>
     <string name="circle_code_join_failed">The invitation could not be received. Ask the inviter to keep the code screen open or send a new code.</string>
     <string name="circle_code_offer_failed">Delivery could not be confirmed. Create a new code if needed.</string>
+    <!-- Measurement reminders -->
+    <string name="notif_channel_reminders">Measurement Reminders</string>
+    <string name="notif_reminder_title">Time to measure 🩺</string>
+    <string name="notif_reminder_body">Don\'t forget to check your blood pressure or blood sugar. Tap to open the measurement screen.</string>
+    <string name="notif_missed_title">%1$s hasn\'t measured yet today</string>
+    <string name="notif_missed_body">They usually measure every day. You might give them a call.</string>
+    <string name="settings_reminders_title">Reminders</string>
+    <string name="settings_reminder_morning">Morning measurement reminder</string>
+    <string name="settings_reminder_evening">Evening measurement reminder</string>
+    <string name="settings_reminder_desc">No reminder is sent if you measured in the last 3 hours.</string>
+    <string name="settings_reminder_change_time">Change time</string>
+    <string name="settings_missed_alert_title">Tell me if family readings are missing</string>
+    <string name="settings_missed_alert_desc">Get notified if a family member who measures daily hasn\'t measured by 8:00 PM.</string>
+    <string name="settings_notifications_off">Turn on notifications so reminders can appear.</string>
 </resources>

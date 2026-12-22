@@ -55,7 +55,12 @@ data class UserProfile(
     val activeCircleId: String = "",
     val preferredShareCircleIdsCsv: String = "",
     val lastUpdateCheckEpochMs: Long = 0L,
-    val dismissedUpdateTag: String = ""
+    val dismissedUpdateTag: String = "",
+    val reminderMorningEnabled: Boolean = false,
+    val reminderMorningMinute: Int = 9 * 60,
+    val reminderEveningEnabled: Boolean = false,
+    val reminderEveningMinute: Int = 20 * 60,
+    val missedAlertEnabled: Boolean = true
 )
 
 object HealthEvaluator {

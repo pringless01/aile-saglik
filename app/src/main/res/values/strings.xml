@@ -230,4 +230,18 @@
     <string name="circle_code_invalid">Geçersiz davet kodu.</string>
     <string name="circle_code_join_failed">Daveti alamadık. Davet eden kişinin kod ekranı açık olmalı. Gerekirse yeni bir kod isteyin.</string>
     <string name="circle_code_offer_failed">Davet teslimi doğrulanamadı. Gerekirse yeni bir kod oluşturun.</string>
+    <!-- Measurement reminders -->
+    <string name="notif_channel_reminders">Ölçüm Hatırlatmaları</string>
+    <string name="notif_reminder_title">Ölçüm zamanı 🩺</string>
+    <string name="notif_reminder_body">Tansiyonunuzu veya şekerinizi ölçmeyi unutmayın. Ölçüm ekranını açmak için dokunun.</string>
+    <string name="notif_missed_title">%1$s bugün henüz ölçüm yapmadı</string>
+    <string name="notif_missed_body">Genellikle her gün ölçüm yapıyor. Hatırlatmak için arayabilirsiniz.</string>
+    <string name="settings_reminders_title">Hatırlatıcılar</string>
+    <string name="settings_reminder_morning">Sabah ölçüm hatırlatması</string>
+    <string name="settings_reminder_evening">Akşam ölçüm hatırlatması</string>
+    <string name="settings_reminder_desc">Son 3 saatte ölçüm yaptıysanız hatırlatma gönderilmez.</string>
+    <string name="settings_reminder_change_time">Saati değiştir</string>
+    <string name="settings_missed_alert_title">Ailemden ölçüm gelmezse haber ver</string>
+    <string name="settings_missed_alert_desc">Her gün ölçüm yapan bir aile üyeniz saat 20:00\'ye kadar ölçüm yapmazsa bildirim alırsınız.</string>
+    <string name="settings_notifications_off">Hatırlatmaların görünmesi için bildirim iznini açın.</string>
 </resources>

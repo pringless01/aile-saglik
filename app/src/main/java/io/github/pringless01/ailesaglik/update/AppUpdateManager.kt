@@ -3,6 +3,7 @@ package io.github.pringless01.ailesaglik.update
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.core.net.toUri
 import io.github.pringless01.ailesaglik.BuildConfig
 import kotlinx.coroutines.Dispatchers
@@ -159,14 +160,21 @@ class AppUpdateManager(
         val tagName = obj["tag_name"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
         if (tagName.isEmpty()) return null
         val assets = obj["assets"]?.jsonArray ?: return null
-        val apkAsset = assets
+        val apkAssets = assets
             .map { it.jsonObject }
-            .firstOrNull { asset ->
+            .filter { asset ->
                 val url = asset["browser_download_url"]?.jsonPrimitive?.contentOrNull.orEmpty()
                 val name = asset["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
                 name.endsWith(".apk", ignoreCase = true) &&
                     SemanticVersion.isAllowedGitHubApkUrl(url)
-            } ?: return null
+            }
+        val chosenName = ReleaseAssetSelector.selectApk(
+            assetNames = apkAssets.map { it["name"]?.jsonPrimitive?.contentOrNull.orEmpty() },
+            supportedAbis = Build.SUPPORTED_ABIS.toList()
+        ) ?: return null
+        val apkAsset = apkAssets.first {
+            it["name"]?.jsonPrimitive?.contentOrNull == chosenName
+        }
 
         val downloadUrl = apkAsset["browser_download_url"]?.jsonPrimitive?.contentOrNull ?: return null
         val sizeBytes = apkAsset["size"]?.jsonPrimitive?.longOrNull ?: 0L

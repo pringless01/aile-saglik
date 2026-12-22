@@ -8,7 +8,6 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
-import androidx.camera.mlkit.vision.MlKitAnalyzer
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -61,11 +60,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.pringless01.ailesaglik.R
 import io.github.pringless01.ailesaglik.sync.CircleCrypto
+import io.github.pringless01.ailesaglik.sync.QrFrameDecoder
 import io.github.pringless01.ailesaglik.ui.capture.findActivity
 import io.github.pringless01.ailesaglik.ui.capture.openAppSettings
-import com.google.mlkit.vision.barcode.BarcodeScannerOptions
-import com.google.mlkit.vision.barcode.BarcodeScanning
-import com.google.mlkit.vision.barcode.common.Barcode
+import androidx.camera.core.ImageProxy
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -109,15 +108,10 @@ fun QrScannerScreen(
         }
     }
 
-    val barcodeScanner = remember {
-        val options = BarcodeScannerOptions.Builder()
-            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-            .build()
-        BarcodeScanning.getClient(options)
-    }
+    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
 
     DisposableEffect(Unit) {
-        onDispose { barcodeScanner.close() }
+        onDispose { analysisExecutor.shutdown() }
     }
 
     Scaffold(
@@ -199,26 +193,25 @@ fun QrScannerScreen(
                                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                                 .build()
 
-                            analysis.setAnalyzer(
-                                mainExecutor,
-                                MlKitAnalyzer(
-                                    listOf(barcodeScanner),
-                                    ImageAnalysis.COORDINATE_SYSTEM_ORIGINAL,
-                                    mainExecutor
-                                ) { result ->
-                                    val barcodes = result?.getValue(barcodeScanner) ?: return@MlKitAnalyzer
-                                    val firstRaw = barcodes.firstNotNullOfOrNull { it.rawValue }
-                                        ?: return@MlKitAnalyzer
-                                    if (CircleCrypto.parseInviteUri(firstRaw) != null) {
-                                        if (handled.compareAndSet(false, true)) {
-                                            invalidQrHint = false
-                                            onQrScanned(firstRaw)
+                            analysis.setAnalyzer(analysisExecutor) { image ->
+                                val raw = try {
+                                    if (handled.get()) null else decodeQr(image)
+                                } finally {
+                                    image.close()
+                                }
+                                if (raw != null) {
+                                    mainExecutor.execute {
+                                        if (CircleCrypto.parseInviteUri(raw) != null) {
+                                            if (handled.compareAndSet(false, true)) {
+                                                invalidQrHint = false
+                                                onQrScanned(raw)
+                                            }
+                                        } else {
+                                            invalidQrHint = true
                                         }
-                                    } else {
-                                        invalidQrHint = true
                                     }
                                 }
-                            )
+                            }
 
                             runCatching {
                                 cameraProvider.unbindAll()
@@ -292,4 +285,14 @@ fun QrScannerScreen(
             }
         }
     }
+}
+
+/** Copies the Y plane (padding a short final row if needed) and decodes it with ZXing. */
+private fun decodeQr(image: ImageProxy): String? {
+    val plane = image.planes.firstOrNull() ?: return null
+    val buffer = plane.buffer.duplicate().apply { rewind() }
+    val rowStride = plane.rowStride
+    val bytes = ByteArray(rowStride * image.height)
+    buffer.get(bytes, 0, minOf(buffer.remaining(), bytes.size))
+    return QrFrameDecoder.decode(bytes, rowStride, image.width, image.height)
 }

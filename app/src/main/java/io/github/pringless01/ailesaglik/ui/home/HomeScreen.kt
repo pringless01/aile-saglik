@@ -92,6 +92,7 @@ import io.github.pringless01.ailesaglik.data.model.MeasurementType
 import io.github.pringless01.ailesaglik.data.model.SyncStatus
 import io.github.pringless01.ailesaglik.sync.RelayPoolStatus
 import io.github.pringless01.ailesaglik.ui.HealthViewModel
+import io.github.pringless01.ailesaglik.ui.about.ReminderSettingsState
 import io.github.pringless01.ailesaglik.ui.about.SettingsAndAboutContent
 import io.github.pringless01.ailesaglik.ui.circle.FamilyCircleContent
 import io.github.pringless01.ailesaglik.ui.theme.BpCardAccent
@@ -344,6 +345,17 @@ fun HomeScreen(
                     onUpdateMemberName = viewModel::updateMemberName,
                     onElderModeDefaultChange = viewModel::setElderMode,
                     onAutoCaptureChange = viewModel::setAutoCaptureEnabled,
+                    reminderState = profile?.let {
+                        ReminderSettingsState(
+                            morningEnabled = it.reminderMorningEnabled,
+                            morningMinute = it.reminderMorningMinute,
+                            eveningEnabled = it.reminderEveningEnabled,
+                            eveningMinute = it.reminderEveningMinute,
+                            missedAlertEnabled = it.missedAlertEnabled
+                        )
+                    },
+                    onReminderChange = viewModel::setReminder,
+                    onMissedAlertChange = viewModel::setMissedAlertEnabled,
                     onDeleteAllData = {
                         viewModel.deleteAllLocalData {
                             currentTab = HomeTab.MEASURE

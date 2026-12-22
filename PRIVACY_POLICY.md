@@ -36,6 +36,7 @@
 - **İnternet (`INTERNET`):** Yalnızca isteğe bağlı aile çemberi senkronizasyonu için (`wss://`).
 - **Bildirimler (`POST_NOTIFICATIONS`):** Eşleştirilen aile bireylerinden yeni ölçüm geldiğinde uyarı göstermek için.
 - **Ön Plan Servisi (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`):** Aktif bir aile çemberiniz varsa anlık ölçüm bildirimlerini kaçırmamak için şifreli röle dinleyicisini sürdürmek amacıyla.
+- **Açılışta Başlatma (`RECEIVE_BOOT_COMPLETED`):** Telefon yeniden başladıktan sonra, açtığınız günlük ölçüm hatırlatmalarını yeniden kurmak için. Hiçbir veri gönderilmez.
 
 ### 6. Tıbbi Uyarı (Medical Disclaimer)
 Aile Sağlık **tıbbi bir cihaz değildir** ve doğrudan telefon sensörleriyle tansiyon veya kan şekeri ölçümü yapmaz. Uygulama yalnızca sertifikalı harici ölçüm cihazlarının ekranındaki değerleri kaydetmeye ve aile bireyleriyle paylaşmaya yardımcı olur. Optik okuma (OCR) ışık, yansıma veya açı nedeniyle hata yapabilir; kaydedilen değerleri her zaman cihaz ekranıyla doğrulayınız. Tanı, tedavi veya acil kararlar için mutlaka bir sağlık profesyoneline danışınız.
@@ -77,6 +78,7 @@ You can permanently delete all local measurements, family circle keys, preferenc
 - **Internet (`INTERNET`):** Optional encrypted family sync over `wss://` only.
 - **Notifications (`POST_NOTIFICATIONS`):** Alerting paired family members when a new reading arrives.
 - **Foreground Service (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`):** Keeping the encrypted relay listener alive while a family circle is active so real-time measurement alerts are delivered reliably.
+- **Start at Boot (`RECEIVE_BOOT_COMPLETED`):** Re-arming the daily measurement reminders you enabled after the phone restarts. No data is sent.
 
 ### 6. Medical Disclaimer
 Aile Sağlık is **not a medical device** and does not measure blood pressure or blood glucose using phone sensors. It only logs and shares readings shown on external certified monitors. OCR can misread digits due to glare, angle, or lighting; always confirm values against your monitor screen. Consult a qualified healthcare professional for diagnosis, treatment, or medical emergencies.

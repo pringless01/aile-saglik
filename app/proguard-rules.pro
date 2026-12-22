@@ -10,7 +10,7 @@
 -keep class fr.acinq.secp256k1.** { *; }
 
 # ML Kit uses firebase-components:16.1.0 whose consumer rule omits <init>() in R8 full mode,
-# preventing MlKitInitProvider from instantiating TextRegistrar / BarcodeRegistrar at startup.
+# preventing MlKitInitProvider from instantiating TextRegistrar at startup.
 -keep class * implements com.google.firebase.components.ComponentRegistrar {
     <init>();
     public java.util.List getComponents();

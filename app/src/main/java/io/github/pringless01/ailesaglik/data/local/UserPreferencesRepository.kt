@@ -5,8 +5,10 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.pringless01.ailesaglik.data.model.UserProfile
 import io.github.pringless01.ailesaglik.sync.SecretProtector
@@ -36,6 +38,12 @@ class UserPreferencesRepository(
         val PREFERRED_SHARE_CIRCLES = stringPreferencesKey("preferred_share_circle_ids_csv")
         val LAST_UPDATE_CHECK_MS = longPreferencesKey("last_update_check_epoch_ms")
         val DISMISSED_UPDATE_TAG = stringPreferencesKey("dismissed_update_tag")
+        val REMINDER_MORNING_ENABLED = booleanPreferencesKey("reminder_morning_enabled")
+        val REMINDER_MORNING_MINUTE = intPreferencesKey("reminder_morning_minute")
+        val REMINDER_EVENING_ENABLED = booleanPreferencesKey("reminder_evening_enabled")
+        val REMINDER_EVENING_MINUTE = intPreferencesKey("reminder_evening_minute")
+        val MISSED_ALERT_ENABLED = booleanPreferencesKey("missed_alert_enabled")
+        val MISSED_ALERT_SENT = stringSetPreferencesKey("missed_alert_sent_keys")
     }
 
     val userProfile: Flow<UserProfile> = context.userPreferencesDataStore.data.map { prefs ->
@@ -51,7 +59,12 @@ class UserPreferencesRepository(
             activeCircleId = prefs[Keys.ACTIVE_CIRCLE_ID].orEmpty(),
             preferredShareCircleIdsCsv = prefs[Keys.PREFERRED_SHARE_CIRCLES].orEmpty(),
             lastUpdateCheckEpochMs = prefs[Keys.LAST_UPDATE_CHECK_MS] ?: 0L,
-            dismissedUpdateTag = prefs[Keys.DISMISSED_UPDATE_TAG].orEmpty()
+            dismissedUpdateTag = prefs[Keys.DISMISSED_UPDATE_TAG].orEmpty(),
+            reminderMorningEnabled = prefs[Keys.REMINDER_MORNING_ENABLED] ?: false,
+            reminderMorningMinute = prefs[Keys.REMINDER_MORNING_MINUTE] ?: (9 * 60),
+            reminderEveningEnabled = prefs[Keys.REMINDER_EVENING_ENABLED] ?: false,
+            reminderEveningMinute = prefs[Keys.REMINDER_EVENING_MINUTE] ?: (20 * 60),
+            missedAlertEnabled = prefs[Keys.MISSED_ALERT_ENABLED] ?: true
         )
     }
 
@@ -157,9 +170,46 @@ class UserPreferencesRepository(
         }
     }
 
+    suspend fun setReminder(morning: Boolean, enabled: Boolean, minuteOfDay: Int) {
+        context.userPreferencesDataStore.edit { prefs ->
+            if (morning) {
+                prefs[Keys.REMINDER_MORNING_ENABLED] = enabled
+                prefs[Keys.REMINDER_MORNING_MINUTE] = minuteOfDay
+            } else {
+                prefs[Keys.REMINDER_EVENING_ENABLED] = enabled
+                prefs[Keys.REMINDER_EVENING_MINUTE] = minuteOfDay
+            }
+        }
+    }
+
+    suspend fun setMissedAlertEnabled(enabled: Boolean) {
+        context.userPreferencesDataStore.edit { prefs ->
+            prefs[Keys.MISSED_ALERT_ENABLED] = enabled
+        }
+    }
+
+    suspend fun getMissedAlertSentKeys(): Set<String> =
+        context.userPreferencesDataStore.data.first()[Keys.MISSED_ALERT_SENT].orEmpty()
+
+    /** Records alerted `pubkey|day` keys, keeping only the most recent ones. */
+    suspend fun addMissedAlertSentKeys(keys: Collection<String>) {
+        if (keys.isEmpty()) return
+        context.userPreferencesDataStore.edit { prefs ->
+            val merged = prefs[Keys.MISSED_ALERT_SENT].orEmpty() + keys
+            prefs[Keys.MISSED_ALERT_SENT] = merged
+                .sortedByDescending { it.substringAfterLast('|').toLongOrNull() ?: 0L }
+                .take(MAX_MISSED_ALERT_KEYS)
+                .toSet()
+        }
+    }
+
     suspend fun clearAllPreferences() {
         context.userPreferencesDataStore.edit { prefs ->
             prefs.clear()
         }
+    }
+
+    private companion object {
+        const val MAX_MISSED_ALERT_KEYS = 30
     }
 }

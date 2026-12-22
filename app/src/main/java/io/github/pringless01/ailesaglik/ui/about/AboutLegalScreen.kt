@@ -157,6 +157,9 @@ internal fun SettingsAndAboutContent(
     onUpdateMemberName: (String) -> Unit = {},
     onElderModeDefaultChange: (Boolean) -> Unit = {},
     onAutoCaptureChange: (Boolean) -> Unit = {},
+    reminderState: ReminderSettingsState? = null,
+    onReminderChange: (morning: Boolean, enabled: Boolean, minuteOfDay: Int) -> Unit = { _, _, _ -> },
+    onMissedAlertChange: (Boolean) -> Unit = {},
     onDeleteAllData: (() -> Unit)? = null,
     updateState: UpdateUiState = UpdateUiState.Idle,
     onCheckUpdates: (() -> Unit)? = null,
@@ -376,6 +379,14 @@ internal fun SettingsAndAboutContent(
                     }
                 }
             }
+        }
+
+        if (reminderState != null) {
+            ReminderSettingsCard(
+                state = reminderState,
+                onReminderChange = onReminderChange,
+                onMissedAlertChange = onMissedAlertChange
+            )
         }
 
         // App Identity Card

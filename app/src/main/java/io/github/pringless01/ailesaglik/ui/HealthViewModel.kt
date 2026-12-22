@@ -286,6 +286,18 @@ class HealthViewModel(
         }
     }
 
+    fun setReminder(morning: Boolean, enabled: Boolean, minuteOfDay: Int) {
+        viewModelScope.launch {
+            repository.setReminder(morning, enabled, minuteOfDay)
+        }
+    }
+
+    fun setMissedAlertEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setMissedAlertEnabled(enabled)
+        }
+    }
+
     fun setLiveSyncEnabled(enabled: Boolean) {
         viewModelScope.launch {
             repository.setLiveSyncEnabled(enabled)

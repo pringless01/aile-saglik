@@ -12,6 +12,8 @@ import io.github.pringless01.ailesaglik.data.model.MeasurementType
 import io.github.pringless01.ailesaglik.data.model.SyncPayloadDto
 import io.github.pringless01.ailesaglik.data.model.SyncStatus
 import io.github.pringless01.ailesaglik.data.model.UserProfile
+import io.github.pringless01.ailesaglik.reminder.ReminderRules
+import io.github.pringless01.ailesaglik.reminder.ReminderScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -70,6 +72,15 @@ class FamilySyncRepository(
 
     suspend fun setAutoCaptureEnabled(enabled: Boolean) {
         prefs.setAutoCaptureEnabled(enabled)
+    }
+
+    suspend fun setReminder(morning: Boolean, enabled: Boolean, minuteOfDay: Int) {
+        prefs.setReminder(morning, enabled, minuteOfDay)
+        ReminderScheduler.update(context, morning, enabled, minuteOfDay)
+    }
+
+    suspend fun setMissedAlertEnabled(enabled: Boolean) {
+        prefs.setMissedAlertEnabled(enabled)
     }
 
     suspend fun setLastUpdateCheckEpochMs(epochMs: Long) {
@@ -288,6 +299,7 @@ class FamilySyncRepository(
         stopLiveSession()
         FamilySyncService.stop(context)
         WorkManager.getInstance(context).cancelAllWork()
+        ReminderScheduler.cancelAll(context)
         healthDao.clearAllMeasurements()
         healthDao.clearCircles()
         prefs.clearAllPreferences()
@@ -368,6 +380,29 @@ class FamilySyncRepository(
             prefs.updateLastSyncEpochSec(nowSec)
         }
         return true
+    }
+
+    /**
+     * Notifies once per day about family members who usually measure but have not recorded
+     * anything today (evaluated from 20:00 local time; see [ReminderRules.findMissedMembers]).
+     */
+    suspend fun checkMissedMeasurements() {
+        val profile = prefs.getProfileSnapshot()
+        if (!profile.missedAlertEnabled || profile.nostrPublicKeyHex.isBlank()) return
+        if (healthDao.getAllCircles().isEmpty()) return
+        val nowMillis = System.currentTimeMillis()
+        val readings = healthDao.getMeasurementsSince(nowMillis - MISSED_LOOKBACK_MS).map {
+            ReminderRules.MemberReading(it.authorPubKey, it.authorName, it.timestampMillis)
+        }
+        val missed = ReminderRules.findMissedMembers(
+            readings = readings,
+            myPubKey = profile.nostrPublicKeyHex,
+            nowMillis = nowMillis,
+            alreadyNotified = prefs.getMissedAlertSentKeys()
+        )
+        if (missed.isEmpty()) return
+        missed.forEach { notificationHelper.showMissedMeasurementAlert(it.authorName, it.authorPubKey) }
+        prefs.addMissedAlertSentKeys(missed.map { it.dedupeKey })
     }
 
     /**
@@ -566,5 +601,6 @@ class FamilySyncRepository(
         private const val MAX_COMBINED_RELAYS = 8
         private const val HISTORY_WINDOW_SEC = 30L * 24L * 3600L
         private const val CURSOR_OVERLAP_SEC = 120L
+        private const val MISSED_LOOKBACK_MS = 9L * 24L * 3600L * 1000L
     }
 }

@@ -25,6 +25,7 @@ Büyüklerimiz her gün tansiyon ve kan şekeri ölçüyor; ancak bu değerleri 
 - **QR veya Davet Koduyla Eşleştirme:** Yakındaki aile üyeleri QR kodu tarayabilir. Uzaktaki üyeler, mesajla gönderilen tek kullanımlık davet kodunu uygulamaya yapıştırabilir. Kod 10 dakika geçerlidir ve eşleştirme sırasında davet ekranı açık kalmalıdır.
 - **Çoklu Grup & Karşılıklı Paylaşım:** WhatsApp grupları gibi birden fazla aile grubu oluşturabilir; üyeler her grupta birbirinin ölçümlerini takip edip kendi ölçümlerini paylaşabilir.
 - **Güncelleme Bildirimi (GitHub Releases):** Yeni sürümler uygulama içinden kontrol edilir; APK tarayıcı üzerinden GitHub'dan indirilir ve yerel veriler korunur.
+- **Ölçüm Hatırlatıcısı:** Sabah/akşam seçilebilir saatlerde ölçüm hatırlatması; her gün ölçüm yapan bir aile üyesi akşam 20:00'ye kadar ölçmezse aileye "bugün ölçüm yapılmadı" bildirimi.
 - **Anlık Bildirimler & Kritik Eşik Uyarıları:** Yeni ölçüm girildiğinde aile bireylerine anlık bildirim gider; kritik yüksek/düşük değerlerde yüksek öncelikli uyarı gösterilir.
 - **4 Sekmeli Material 3 Arayüz:**
   - **Ölçüm (Kolay Mod):** Kişisel karşılama, yüksek kontrastlı gradyan `Tansiyon` ve `Kan Şekeri` kartları (`Kamerayla Oku` / `Elle Gir`).
@@ -104,7 +105,7 @@ Katkı rehberi için [CONTRIBUTING.md](CONTRIBUTING.md) dosyasına göz atabilir
 
 - **Gizlilik Politikası / Privacy Policy:** [PRIVACY_POLICY.md](PRIVACY_POLICY.md)
 - **Google Play Yayın Rehberi & Mağaza Metinleri:** [store-listing/PLAY_STORE_LISTING.md](store-listing/PLAY_STORE_LISTING.md)
-- **Sürüm / Release:** `v0.25.0` (`io.github.pringless01.ailesaglik`, imzalı APK, güvenilir senkronizasyon düzeltmeleri, tarayıcı üzerinden güncelleme)
+- **Sürüm / Release:** `v0.26.0` (`io.github.pringless01.ailesaglik`, imzalı APK — arm64 ~16 MB / armv7 ~12 MB, ölçüm hatırlatıcısı ve "bugün ölçüm yapılmadı" aile uyarısı)
 - **Lisans / License:** Bu proje [MIT Lisansı](LICENSE) ile lisanslanmıştır (`Copyright © 2026 Musa Su`).
 
 > **Tıbbi Uyarı / Medical Disclaimer:** Bu uygulama yalnızca kişisel/aile içi ölçüm kaydı ve takibi içindir; tıbbi tanı veya tedavi yerine geçmez.

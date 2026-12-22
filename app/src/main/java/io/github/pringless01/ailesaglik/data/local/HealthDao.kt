@@ -19,6 +19,12 @@ interface HealthDao {
     @Query("SELECT * FROM measurements WHERE syncStatus != :syncedStatus ORDER BY timestampMillis ASC")
     suspend fun getUnsyncedMeasurements(syncedStatus: SyncStatus = SyncStatus.SYNCED): List<MeasurementEntity>
 
+    @Query("SELECT * FROM measurements WHERE timestampMillis >= :sinceMillis")
+    suspend fun getMeasurementsSince(sinceMillis: Long): List<MeasurementEntity>
+
+    @Query("SELECT MAX(timestampMillis) FROM measurements WHERE authorPubKey = :authorPubKey")
+    suspend fun getLatestMeasurementMillisBy(authorPubKey: String): Long?
+
     @Query("SELECT EXISTS(SELECT 1 FROM measurements WHERE id = :id)")
     suspend fun measurementExists(id: String): Boolean
 

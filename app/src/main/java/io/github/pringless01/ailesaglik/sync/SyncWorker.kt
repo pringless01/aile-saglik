@@ -21,7 +21,9 @@ class SyncWorker(
     override suspend fun doWork(): Result {
         val app = applicationContext as? HealthApp ?: return Result.failure()
         return runCatching {
-            app.container.syncRepository.syncOnceNow(notifyNewIncoming = true)
+            val repository = app.container.syncRepository
+            repository.syncOnceNow(notifyNewIncoming = true)
+            runCatching { repository.checkMissedMeasurements() }
             Result.success()
         }.getOrElse {
             Result.retry()
