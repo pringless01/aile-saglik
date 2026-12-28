@@ -1,0 +1,247 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="app_name">家庭健康</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_title">欢迎使用家庭健康</string>
+    <string name="onboarding_subtitle">拍张照即可记录血压和血糖，并通过开放的无服务器网络与家人安全共享。</string>
+    <string name="onboarding_name_label">您的称呼（例如：妈妈、爸爸）</string>
+    <string name="onboarding_mode_title">您将如何使用本应用？</string>
+    <string name="onboarding_mode_elder_title">简易模式（测量端）</string>
+    <string name="onboarding_mode_elder_desc">大号按钮、界面简洁，一键拍照识别并保存记录。</string>
+    <string name="onboarding_mode_family_title">家人关爱模式</string>
+    <string name="onboarding_mode_family_desc">关注全家成员记录、及时接收家人的测量提醒，同时分享自己的测量数据。</string>
+    <string name="onboarding_start">开始使用</string>
+
+    <!-- Home -->
+    <string name="home_measure_bp">测量血压</string>
+    <string name="home_measure_bp_sub">拍摄血压计屏幕</string>
+    <string name="home_measure_glucose">测量血糖</string>
+    <string name="home_measure_glucose_sub">拍摄血糖仪屏幕</string>
+    <string name="home_family_circle">家庭圈与二维码</string>
+    <string name="home_latest_measurement">最近一次记录</string>
+    <string name="home_no_measurements">暂无测量记录</string>
+    <string name="home_filter_all">全部</string>
+
+    <!-- Labels & Units -->
+    <string name="label_blood_pressure">血压</string>
+    <string name="label_blood_glucose">血糖</string>
+    <string name="label_systolic">收缩压（高压）</string>
+    <string name="label_diastolic">舒张压（低压）</string>
+    <string name="label_pulse">脉搏</string>
+    <string name="label_glucose">血糖值</string>
+    <string name="label_note">备注（可选）</string>
+    <string name="unit_mmhg">mmHg</string>
+    <string name="unit_bpm">次/分</string>
+    <string name="unit_mgdl">mg/dL</string>
+    <string name="glucose_fasting">空腹</string>
+    <string name="glucose_post_meal">餐后</string>
+    <string name="glucose_random">随机</string>
+
+    <!-- Severity -->
+    <string name="severity_normal">正常</string>
+    <string name="severity_elevated">偏高</string>
+    <string name="severity_high">过高</string>
+    <string name="severity_low">偏低</string>
+
+    <!-- Capture & Confirm -->
+    <string name="capture_guide_bp">请将血压计屏幕对准取景框内</string>
+    <string name="capture_guide_glucose">请将血糖仪屏幕对准取景框内</string>
+    <string name="capture_take_photo">拍照</string>
+    <string name="capture_pick_gallery">从相册选择</string>
+    <string name="capture_manual_entry">手动输入</string>
+    <string name="capture_analyzing">正在识别屏幕…</string>
+    <string name="capture_camera_permission_title">需要相机权限</string>
+    <string name="capture_camera_permission_desc">需要相机权限才能自动识别仪器屏幕上的数值。</string>
+    <string name="capture_grant_permission">授予权限</string>
+    <string name="capture_open_settings">打开设置</string>
+    <string name="capture_quality_ok">画面清晰</string>
+    <string name="capture_quality_blurry">请拿稳手机（画面模糊）</string>
+    <string name="capture_quality_glare">反光较强，请稍微倾斜角度</string>
+    <string name="capture_quality_dark">光线太暗，请打开闪光灯</string>
+    <string name="capture_auto_on">自动拍照：开</string>
+    <string name="capture_auto_off">自动拍照：关</string>
+    <string name="capture_auto_searching">将屏幕保持在框内，清晰后将自动拍摄</string>
+    <string name="capture_auto_locking">已识别（%1$s），请拿稳…</string>
+    <string name="capture_auto_capturing">已锁定（%1$s），正在拍摄…</string>
+    <string name="capture_take_photo_now">立即拍摄</string>
+    <string name="confirm_title">确认读数</string>
+    <string name="confirm_ocr_high">已自动读取数值，请核对无误。</string>
+    <string name="confirm_ocr_high_consensus">有 %1$d 次识别结果一致，请核对仪器屏幕。</string>
+    <string name="confirm_ocr_medium">已识别出部分数值，请核对或微调。</string>
+    <string name="confirm_ocr_low">未能清晰识别，您可以在下方手动输入。</string>
+    <string name="confirm_fail_device_error">检测到仪器报错代码（%1$s），请重新测量后再拍。</string>
+    <string name="confirm_fail_extreme_flag">仪器显示「%1$s」（超出量程），请核对仪器屏幕或手动输入。</string>
+    <string name="confirm_fail_out_of_range_bp">识别结果 %1$s 超出应用的血压识别范围（60–260 mmHg），请确认拍摄位置正确或手动输入。</string>
+    <string name="confirm_fail_out_of_range_glucose">识别结果 %1$s 超出应用的血糖识别范围（20–600 mg/dL），请确认拍摄位置正确或手动输入。</string>
+    <string name="confirm_fail_blurry">照片太模糊，请拿稳手机重新拍摄。</string>
+    <string name="confirm_fail_glare">屏幕反光过重，请稍微倾斜角度重拍。</string>
+    <string name="confirm_fail_dark">画面太暗，请打开闪光灯或移至明亮处重拍。</string>
+    <string name="confirm_converted_mmol">已自动将 mmol/L 读数换算为 mg/dL。</string>
+    <string name="confirm_converted_kpa">已自动将 kPa 读数换算为 mmHg。</string>
+    <string name="confirm_alternatives_title">其他候选读数</string>
+    <string name="confirm_apply_alternative">采用：%1$s</string>
+    <string name="confirm_absurd_gate">我已注意到该数值异常，并对照仪器屏幕核实无误</string>
+    <string name="confirm_assessment_label">评估结果：%1$s</string>
+    <string name="confirm_save_share">保存并分享</string>
+    <string name="confirm_retake">重新拍摄</string>
+
+    <!-- Family Circle & Sync -->
+    <string name="circle_title">家庭圈</string>
+    <string name="circle_create_title">创建家庭圈</string>
+    <string name="circle_create_desc">创建一个家庭圈，其他家人扫描二维码即可立即配对。</string>
+    <string name="circle_name_label">家庭圈名称（例如：我们一家）</string>
+    <string name="circle_create_button">创建家庭圈</string>
+    <string name="circle_join_qr">扫码加入家庭圈</string>
+    <string name="circle_scan_hint">将相机对准家庭圈二维码</string>
+    <string name="circle_invalid_qr_hint">二维码无效，请扫描「家庭健康」的家庭圈二维码</string>
+    <string name="circle_qr_subtitle">家人可在手机上点击「扫码加入家庭圈」并扫描此码。</string>
+    <string name="circle_live_sync_title">即时通知服务</string>
+    <string name="circle_live_sync_desc">在后台保持开放网络连接，以便第一时间收到家人提醒。</string>
+    <string name="circle_sync_now">立即同步</string>
+    <string name="circle_leave">退出家庭圈</string>
+    <string name="circle_connected_relays" tools:ignore="PluralsCandidate">已连接 %1$d / %2$d 个开放中继</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_service">实时同步</string>
+    <string name="notif_channel_updates">家人测量动态</string>
+    <string name="notif_channel_critical">重要健康警报</string>
+    <string name="notif_service_title">家庭健康正在同步</string>
+    <string name="notif_service_text">开放网络同步运行中，随时接收家人新记录</string>
+    <string name="notif_new_bp_title">%1$s 刚测了血压</string>
+    <string name="notif_new_bp_body">%1$d / %2$d mmHg（脉搏：%3$d）</string>
+    <string name="notif_new_bp_body_no_pulse">%1$d / %2$d mmHg</string>
+    <string name="notif_new_glucose_title">%1$s 刚测了血糖</string>
+    <string name="notif_new_glucose_body">%1$d mg/dL（%2$s）</string>
+    <string name="notif_critical_prefix">紧急提醒 — </string>
+
+    <!-- About, Legal & Privacy -->
+    <string name="onboarding_disclaimer_short">本应用非医疗器械，仅用于记录外部检测仪器的读数。</string>
+    <string name="onboarding_about_link">关于、隐私政策与 MIT 许可证</string>
+    <string name="about_title">关于与法律信息</string>
+    <string name="about_back">返回</string>
+    <string name="about_tagline">无服务器、端到端加密的开源家庭健康记录工具。</string>
+    <string name="about_version_format">版本 %1$s</string>
+    <string name="about_disclaimer_title">医疗免责声明</string>
+    <string name="about_disclaimer_body">「家庭健康」不是医疗器械，也不使用手机传感器测量血压或血糖，仅用于辅助记录和分享经过认证的外部检测仪器屏幕上的数值。OCR 识别可能误读数字，请务必与仪器屏幕核对。如需诊断、治疗或遇紧急情况，请及时咨询专业医务人员。</string>
+    <string name="about_privacy_title">隐私政策</string>
+    <string name="about_privacy_body">无账号、无广告、无数据统计，也无开发者服务器。拍摄的照片仅在内存中处理，不会保存。可选的家庭同步数据均在本地使用 AES-256-GCM 加密，并仅通过 wss:// 传输。</string>
+    <string name="about_open_privacy">查看隐私政策</string>
+    <string name="about_license_title">开源与 MIT 许可证</string>
+    <string name="about_license_signature">MIT 许可证 — Copyright © 2026 Musa Su</string>
+    <string name="about_license_summary">本软件免费且开源，您可在 MIT 许可证下审计、分享和改进它。</string>
+    <string name="about_license_show_full">查看完整许可证全文</string>
+    <string name="about_license_hide_full">收起许可证全文</string>
+    <string name="about_open_github">GitHub 源代码</string>
+    <string name="about_link_open_error">无法打开链接</string>
+    <string name="about_data_title">数据管理</string>
+    <string name="about_data_body">从本设备永久清除所有本地测量记录、家庭圈密钥、偏好设置与后台同步任务。</string>
+    <string name="about_delete_all_button">删除全部数据</string>
+    <string name="about_delete_dialog_title">确定删除全部数据？</string>
+    <string name="about_delete_dialog_body">此操作无法撤销。所有本地测量记录、家庭圈配对和设置都将被清除，应用将回到初始引导页。</string>
+    <string name="about_delete_confirm">永久删除</string>
+    <string name="about_cancel">取消</string>
+
+    <!-- Multi-Group Family Circles -->
+    <string name="circle_my_groups">我的家庭群组</string>
+    <string name="circle_active_badge">使用中</string>
+    <string name="circle_add_or_join_title">新建或加入其他群组</string>
+    <string name="circle_leave_confirm_title">退出群组？</string>
+    <string name="circle_leave_confirm_body">确定退出「%1$s」吗？您自己的测量记录仍会保留在手机上。</string>
+    <string name="home_all_groups">全部群组</string>
+    <string name="home_extra_groups_suffix" tools:ignore="PluralsCandidate">另有 %1$d 个</string>
+    <string name="confirm_share_groups_title">分享到家庭群组</string>
+
+    <!-- In-App Self-Update -->
+    <string name="update_available_title">发现新版本（%1$s）</string>
+    <string name="update_data_safe_note">新版本将通过浏览器安全下载，您的测量记录和家庭群组均会完整保留。</string>
+    <string name="update_now_button">立即更新</string>
+    <string name="update_later_button">稍后再说</string>
+    <string name="about_update_section_title">应用更新</string>
+    <string name="about_check_updates">检查更新</string>
+    <string name="about_checking_updates">正在检查…</string>
+    <string name="about_up_to_date">已是最新版本（%1$s）</string>
+    <string name="update_open_github_fallback">前往 GitHub 下载</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_measure">测量</string>
+    <string name="nav_history">记录</string>
+    <string name="nav_groups">家庭圈</string>
+    <string name="nav_settings">设置</string>
+
+    <!-- Measure Tab -->
+    <string name="home_greeting">您好，%1$s</string>
+    <string name="home_greeting_default">您好</string>
+    <string name="home_group_connected_sub">家庭加密实时共享已开启</string>
+    <string name="home_group_empty_sub">点击与家人配对</string>
+    <string name="home_camera_read_chip">拍照识别</string>
+    <string name="home_manual_entry_chip">手动输入</string>
+    <string name="home_see_all">查看全部</string>
+    <string name="home_empty_hint">点击上方卡片自动拍摄识别仪器屏幕，或手动录入数值。</string>
+
+    <!-- History Tab & Measurement Cards -->
+    <string name="dashboard_summary_bp">最新血压</string>
+    <string name="dashboard_summary_glucose">最新血糖</string>
+    <string name="dashboard_filter_group">群组</string>
+    <string name="dashboard_filter_member">成员</string>
+    <string name="dashboard_filter_type">类型</string>
+    <string name="date_today">今天</string>
+    <string name="date_yesterday">昨天</string>
+    <string name="date_count_suffix" tools:ignore="PluralsCandidate">%1$d 条记录</string>
+    <string name="card_bp_caption">高压 / 低压</string>
+    <string name="card_pulse_caption">脉搏</string>
+    <string name="card_status_synced">已分享</string>
+    <string name="card_status_local">仅本机</string>
+    <string name="card_delete_title">删除该记录？</string>
+    <string name="card_delete_body">此测量记录将从您的设备中移除。</string>
+    <string name="card_delete_confirm">删除</string>
+
+    <!-- Groups Tab -->
+    <string name="circle_show_qr">邀请二维码</string>
+    <string name="circle_qr_dialog_close">关闭</string>
+    <string name="circle_new_group_btn">新建群组</string>
+    <string name="circle_empty_step1">1. 点击「新建群组」创建家庭群组。</string>
+    <string name="circle_empty_step2">2. 让其他家人用手机扫描邀请二维码。</string>
+    <string name="circle_empty_step3">3. 测量记录将通过端到端加密即时同步。</string>
+    <string name="circle_network_details_show">显示中继节点</string>
+    <string name="circle_network_details_hide">隐藏中继节点</string>
+
+    <!-- Settings Tab -->
+    <string name="settings_title">设置与关于</string>
+    <string name="settings_profile_title">个人资料与偏好</string>
+    <string name="settings_member_name">显示名称</string>
+    <string name="settings_edit_name">修改名称</string>
+    <string name="settings_save">保存</string>
+    <string name="settings_start_screen">默认启动页</string>
+    <string name="settings_start_measure">简易测量</string>
+    <string name="settings_start_history">历史记录</string>
+    <string name="settings_auto_capture_title">自动拍照识别</string>
+    <string name="settings_auto_capture_desc">屏幕数字稳定后自动触发拍摄。</string>
+    <string name="circle_create_code">生成邀请码</string>
+    <string name="circle_join_code">用邀请码加入</string>
+    <string name="circle_code_label">邀请码</string>
+    <string name="circle_code_offer_hint">邀请码仅限使用一次，10 分钟后失效。请仅发给您想邀请的人，并在对方加入前保持此页面开启。</string>
+    <string name="circle_code_copy">复制邀请码</string>
+    <string name="circle_code_copied">已复制邀请码</string>
+    <string name="circle_code_paste">从剪贴板粘贴</string>
+    <string name="circle_code_join">加入</string>
+    <string name="circle_code_joining">正在连接…</string>
+    <string name="circle_code_sent">邀请已发送。</string>
+    <string name="circle_code_expired">邀请码已过期，请重新生成。</string>
+    <string name="circle_code_invalid">邀请码无效。</string>
+    <string name="circle_code_join_failed">未能收到邀请，请让邀请方保持邀请码页面开启或重新生成邀请码。</string>
+    <string name="circle_code_offer_failed">未能确认送达，如有需要请重新生成邀请码。</string>
+    <!-- Measurement reminders -->
+    <string name="notif_channel_reminders">测量提醒</string>
+    <string name="notif_reminder_title">该测一测啦 🩺</string>
+    <string name="notif_reminder_body">别忘了测血压或血糖，点击即可打开测量页面。</string>
+    <string name="notif_missed_title">%1$s 今天还没测</string>
+    <string name="notif_missed_body">家人平时每天都会测量，不妨打个电话关心一下。</string>
+    <string name="settings_reminders_title">测量提醒</string>
+    <string name="settings_reminder_morning">早间测量提醒</string>
+    <string name="settings_reminder_evening">晚间测量提醒</string>
+    <string name="settings_reminder_desc">若最近 3 小时内已测量过，则不会重复提醒。</string>
+    <string name="settings_reminder_change_time">修改时间</string>
+    <string name="settings_missed_alert_title">家人漏测提醒</string>
+    <string name="settings_missed_alert_desc">若习惯每天测量的家人到晚上 8:00 仍未记录，则向您发出提醒。</string>
+    <string name="settings_notifications_off">请开启通知权限，以便正常接收提醒。</string>
+</resources>
